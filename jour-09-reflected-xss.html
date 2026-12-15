@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11131a">
+  <meta name="description" content="Comprendre et corriger une Reflected XSS dans un laboratoire local.">
+  <title>Reflected XSS — Web Pentest, Jour 9</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="reading-progress" aria-hidden="true"><span id="reading-progress-fill"></span></div>
+  <header class="topbar">
+    <a class="brand" href="./jour-08-sqli.html" aria-label="Retour à la leçon 8"><span class="brand-mark">WP</span><span>Web Pentest / Formation</span></a>
+    <span class="topbar-note">Parcours intermédiaire · Jour 9</span>
+  </header>
+  <div class="layout" id="top">
+    <nav class="toc" aria-label="Sommaire de la leçon"><p class="toc-title">Sur cette page</p><ul>
+      <li><a href="#objectifs">Objectifs</a></li><li><a href="#concept">Comprendre XSS</a></li>
+      <li><a href="#laboratoire">Laboratoire local</a></li><li><a href="#tests">Investigation</a></li>
+      <li><a href="#correction">Correction</a></li><li><a href="#quiz">Quiz · 5 questions</a></li><li><a href="#bilan">Bilan</a></li>
+    </ul></nav>
+    <main>
+      <div class="breadcrumbs">Formation <span>›</span> OWASP <span>›</span> Cross-Site Scripting</div>
+      <header>
+        <p class="eyebrow">OWASP · Leçon 09</p><h1>Reflected Cross-Site Scripting</h1>
+        <p class="intro">Suivez un paramètre de recherche dans une réponse HTML, confirmez son interprétation dans le navigateur, puis corrigez le rendu.</p>
+        <div class="meta"><span>◷ &nbsp;<strong>90 min</strong></span><span>◎ &nbsp;Intermédiaire débutant</span><span>▤ &nbsp;<strong>Quiz · 5 questions</strong></span></div>
+      </header>
+      <aside class="callout" role="note"><strong>Laboratoire local uniquement.</strong> Le serveur vulnérable écoute sur <code>127.0.0.1:8081</code>. N'envoyez aucun test à un site tiers ; ne modifiez pas l'adresse d'écoute.</aside>
+      <section class="learn-card" id="objectifs"><h2>Ce que vous allez apprendre</h2><ul>
+        <li>Distinguer Reflected, Stored et DOM-based XSS.</li><li>Suivre le paramètre <code>q</code> jusqu'au HTML rendu.</li>
+        <li>Utiliser une preuve locale non destructive.</li><li>Corriger avec un encodage adapté au contexte.</li>
+      </ul></section>
+      <article>
+        <section id="concept"><h2>Comprendre la Reflected XSS</h2>
+          <p>Une XSS apparaît lorsqu'une donnée contrôlée par un utilisateur est interprétée comme du contenu actif par le navigateur. Dans une Reflected XSS, la donnée d'une requête est immédiatement réinjectée dans la réponse HTML.</p>
+          <div class="table-wrap"><table><thead><tr><th>Famille</th><th>Chemin de la donnée</th></tr></thead><tbody>
+            <tr><td>Reflected</td><td>Paramètre de requête → réponse immédiate</td></tr>
+            <tr><td>Stored</td><td>Entrée → stockage → affichage ultérieur</td></tr>
+            <tr><td>DOM-based</td><td>Source côté navigateur → sink DOM</td></tr>
+          </tbody></table></div>
+          <p>Un paramètre n'est pas vulnérable par nature : il faut vérifier son chemin jusqu'au contexte de sortie.</p>
+        </section>
+        <section id="laboratoire"><h2>Créer le laboratoire Python</h2>
+          <p>Créez <code>~/web-pentest/jour-09/app.py</code> :</p>
+          <pre><code>mkdir -p ~/web-pentest/jour-09
+cd ~/web-pentest/jour-09
+nano app.py</code></pre>
+          <p>Le serveur complet est dans la <a href="./jour-09-reflected-xss.md">source Markdown</a>. La ligne vulnérable insère la valeur non échappée dans le paragraphe :</p>
+          <pre><code>query = parse_qs(parsed.query).get("q", [""])[0]
+page = f"&lt;p&gt;Vous avez recherché : {query}&lt;/p&gt;"</code></pre>
+          <p>Démarrez le serveur avec <code>python3 app.py</code>. Il doit écouter sur <code>127.0.0.1:8081</code>.</p>
+        </section>
+        <section id="tests"><h2>Établir la baseline et investiguer</h2>
+          <pre><code>curl -i http://127.0.0.1:8081/
+curl -iG --data-urlencode "q=Laptop" \
+  http://127.0.0.1:8081/search</code></pre>
+          <p>Dans Burp Proxy et Repeater, repérez <code>GET /search?q=...</code> et comparez la réponse. Repeater n'exécute pas le JavaScript : confirmez le rendu dans le navigateur intégré, toujours sur localhost.</p>
+          <p>Pour ce laboratoire seulement, une preuve non destructive comme <code>&lt;script&gt;alert('XSS lab')&lt;/script&gt;</code> ouvre une boîte de dialogue. Le paramètre <code>q</code> est la source ; son insertion dans le paragraphe est le sink.</p>
+          <div class="challenge-box"><h3>Défi et indices</h3><ul>
+            <li>Comparez les résultats de <code>Laptop</code> et d'une entrée avec caractères HTML.</li>
+            <li>Identifiez le point d'entrée, le contexte de sortie et le type de XSS.</li>
+            <li><strong>Indice 1 :</strong> les chevrons sont-ils rendus comme texte ou balises ?</li>
+            <li><strong>Indice 2 :</strong> Repeater affiche la réponse, mais ne remplace pas un navigateur.</li>
+            <li><strong>Indice 3 :</strong> encodez pour le contexte HTML avant l'insertion.</li>
+          </ul></div>
+        </section>
+        <section id="correction"><h2>Correction et vérifications</h2>
+          <p>Utilisez l'encodage HTML avant d'insérer la valeur dans du texte HTML :</p>
+          <pre><code>import html
+
+safe_query = html.escape(query, quote=True)
+page = f"&lt;p&gt;Vous avez recherché : {safe_query}&lt;/p&gt;"</code></pre>
+          <p>Répétez la recherche normale et la preuve de laboratoire. L'entrée doit s'afficher comme du texte et ne plus être interprétée. Pour du texte dans le DOM, préférez aussi <code>textContent</code> à <code>innerHTML</code>.</p>
+          <p>Une CSP restrictive est une défense supplémentaire, mais ne remplace pas l'encodage contextuel. Arrêtez le serveur avec <code>Ctrl+C</code>.</p>
+        </section>
+        <section class="quiz-section" id="quiz" aria-labelledby="quiz-title"><div class="quiz-card">
+          <p class="quiz-kicker">Contrôle de connaissances</p><h2 id="quiz-title">Quiz — Reflected XSS</h2><p class="quiz-lead">Vérifiez les notions de cette séance.</p>
+          <div class="quiz-facts"><span>▤ &nbsp;<strong>5</strong> questions</span><span>◷ &nbsp;<strong>5 min</strong></span><span>◎ &nbsp;<strong>70 %</strong> requis</span></div>
+          <div class="quiz-info" id="quiz-intro"><h3>INFORMATIONS</h3><ul><li>Une seule réponse correcte par question.</li><li>Les explications apparaissent à la fin.</li></ul></div>
+          <button class="primary-button" id="start-quiz" type="button">▶ &nbsp;Démarrer le quiz</button>
+          <div class="quiz-play" id="quiz-play" hidden><div class="quiz-progress-label"><span id="question-count"></span><span id="quiz-score" aria-live="polite"></span></div>
+            <div class="quiz-progress" role="progressbar" aria-label="Progression du quiz" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0"><span id="quiz-progress-fill"></span></div>
+            <h3 class="question" id="question-text" tabindex="-1"></h3><div class="answer-list" id="answer-list"></div>
+            <p class="feedback" id="feedback" aria-live="polite"></p><button class="primary-button" id="next-question" type="button" disabled>Question suivante</button>
+          </div><div class="quiz-result" id="quiz-result" aria-live="polite" hidden></div>
+        </div></section>
+        <section id="bilan"><h2>Bilan</h2><ul class="checklist">
+          <li>J'ai suivi <code>q</code> jusqu'à la réponse.</li><li>J'ai utilisé une preuve locale non destructive.</li><li>J'ai corrigé avec <code>html.escape</code> et retesté.</li>
+        </ul>
+          <p><strong>Prochaine séance :</strong> <a href="./jour-10-stored-dom-xss.html">Stored XSS et DOM-based XSS</a>.</p>
+          <p><a class="source-link" href="./jour-09-reflected-xss.md">Source Markdown</a> · <a class="source-link" href="./jour-08-sqli.html">← Leçon 8</a></p>
+        </section>
+      </article>
+      <footer>Documentation pédagogique · Web Pentest · Exercices sur des environnements autorisés uniquement.</footer>
+    </main>
+    <aside class="takeaway"><p class="side-label">À retenir</p><p>Suivez la donnée jusqu'à son contexte de sortie : c'est là que l'encodage adapté protège.</p><a href="#quiz">Aller au quiz ↓</a></aside>
+  </div>
+  <script type="application/json" id="quiz-data">
+  [
+    {"prompt":"Quelle XSS réinjecte immédiatement une valeur dans la réponse ?","answers":["Stored XSS","Reflected XSS","DOM-only","SQL Injection"],"correct":1,"explanation":"La donnée de requête est renvoyée immédiatement dans le HTML."},
+    {"prompt":"Quel paramètre est étudié dans le laboratoire ?","answers":["id","q","role","csrf"],"correct":1,"explanation":"Le formulaire de recherche transmet q."},
+    {"prompt":"Quel outil confirme l'exécution du JavaScript ?","answers":["Repeater seul","Le navigateur","DNS","SQLite"],"correct":1,"explanation":"Repeater n'interprète pas la réponse comme le navigateur."},
+    {"prompt":"Quelle protection convient au texte HTML ?","answers":["html.escape","Supprimer les espaces","Cacher l'URL","CORS"],"correct":0,"explanation":"L'encodage doit correspondre au contexte de sortie."},
+    {"prompt":"CSP remplace-t-elle l'encodage de sortie ?","answers":["Oui","Non, c'est une défense complémentaire"],"correct":1,"explanation":"CSP aide en profondeur, mais ne corrige pas la cause."}
+  ]
+  </script>
+  <script src="./quiz.js"></script>
+</body>
+</html>

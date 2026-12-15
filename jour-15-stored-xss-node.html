@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11131a">
+  <meta name="description" content="Détecter et corriger une Stored XSS dans une application Node.js locale.">
+  <title>Stored XSS Node.js — Web Pentest, Jour 15</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="reading-progress" aria-hidden="true"><span id="reading-progress-fill"></span></div>
+  <header class="topbar">
+    <a class="brand" href="./jour-14-sqli-node.html" aria-label="Retour à la leçon 14"><span class="brand-mark">WP</span><span>Web Pentest / Formation</span></a>
+    <span class="topbar-note">Parcours intermédiaire · Jour 15</span>
+  </header>
+  <div class="layout" id="top">
+    <nav class="toc" aria-label="Sommaire de la leçon"><p class="toc-title">Sur cette page</p><ul>
+      <li><a href="#objectifs">Objectifs</a></li><li><a href="#concept">Source et sink</a></li>
+      <li><a href="#laboratoire">XSSLab local</a></li><li><a href="#tests">Investigation</a></li>
+      <li><a href="#correction">Correction</a></li><li><a href="#quiz">Quiz · 5 questions</a></li><li><a href="#bilan">Bilan</a></li>
+    </ul></nav>
+    <main>
+      <div class="breadcrumbs">Formation <span>›</span> OWASP <span>›</span> Cross-Site Scripting</div>
+      <header>
+        <p class="eyebrow">OWASP · Leçon 15</p><h1>Stored XSS en Node.js</h1>
+        <p class="intro">Suivez un commentaire depuis l'API jusqu'au DOM, identifiez le sink dangereux, puis corrigez son rendu sans casser la fonction.</p>
+        <div class="meta"><span>◷ &nbsp;<strong>90–120 min</strong></span><span>◎ &nbsp;Intermédiaire à avancé</span><span>▤ &nbsp;<strong>Quiz · 5 questions</strong></span></div>
+      </header>
+      <aside class="callout" role="note"><strong>Laboratoire local uniquement.</strong> XSSLab écoute sur <code>127.0.0.1:3000</code> et conserve des commentaires fictifs en mémoire. La preuve affiche uniquement une boîte de dialogue locale.</aside>
+      <section class="learn-card" id="objectifs"><h2>Ce que vous allez apprendre</h2><ul>
+        <li>Suivre une entrée jusqu'au sink navigateur.</li><li>Comprendre pourquoi <code>innerHTML</code> interprète du HTML.</li>
+        <li>Corriger avec <code>textContent</code> et le DOM.</li><li>Utiliser CSP comme défense complémentaire.</li>
+      </ul></section>
+      <article>
+        <section id="concept"><h2>Source, stockage et sink</h2>
+          <p>Le backend reçoit et conserve le commentaire. La vulnérabilité se manifeste au rendu navigateur lorsque la chaîne est insérée dans <code>innerHTML</code>. La validation de longueur ou l'utilisation d'une API JSON ne rend pas une valeur sûre pour le HTML.</p>
+          <pre><code>list.innerHTML = comments
+  .map((comment) =&gt; `&lt;li&gt;${comment}&lt;/li&gt;`)
+  .join("");</code></pre>
+        </section>
+        <section id="laboratoire"><h2>Créer XSSLab</h2>
+          <p>Les fichiers complets <code>server.js</code>, <code>public/index.html</code> et <code>public/app.js</code> se trouvent dans la <a href="./jour-15-stored-xss-node.md">source Markdown</a>.</p>
+          <pre><code>mkdir -p ~/web-pentest/jour-15/public
+cd ~/web-pentest/jour-15
+npm init -y
+npm install express
+node server.js</code></pre>
+          <p>Ouvrez <code>http://127.0.0.1:3000/</code>. Le port est partagé avec d'autres laboratoires ; arrêtez tout autre serveur local avant le démarrage.</p>
+        </section>
+        <section id="tests"><h2>Observer la Stored XSS</h2>
+          <p>Publiez d'abord un commentaire normal. Dans Burp, comparez le POST à <code>/api/comments</code> et le GET qui recharge la liste.</p>
+          <p>Pour ce laboratoire local seulement, vous pouvez envoyer <code>&lt;img src=x onerror=alert('XSS lab')&gt;</code>. Rechargez la page : une boîte de dialogue confirme que le navigateur interprète le commentaire. N'ajoutez ni lecture de cookie, ni exfiltration, ni requête vers un autre hôte.</p>
+          <div class="challenge-box"><h3>Défi et indices</h3><ul>
+            <li>Identifiez la source, le stockage et le sink.</li><li>Comparez <code>innerHTML</code> et <code>textContent</code>.</li>
+            <li><strong>Indice 1 :</strong> le commentaire demeure-t-il après un GET ?</li><li><strong>Indice 2 :</strong> trouvez l'affectation de <code>list.innerHTML</code>.</li>
+            <li><strong>Indice 3 :</strong> créez un élément puis placez la valeur dans <code>textContent</code>.</li>
+          </ul></div>
+        </section>
+        <section id="correction"><h2>Correction et défense en profondeur</h2>
+          <p>Remplacez l'assemblage de HTML par une création de nœuds :</p>
+          <pre><code>list.replaceChildren();
+for (const comment of comments) {
+  const item = document.createElement("li");
+  item.textContent = comment;
+  list.append(item);
+}</code></pre>
+          <p>Ajoutez une CSP adaptée aux scripts externes autorisés par l'application :</p>
+          <pre><code>default-src 'self'; script-src 'self';
+object-src 'none'; base-uri 'none'</code></pre>
+          <p>Après correction, la valeur HTML doit apparaître comme texte et ne doit pas ouvrir la boîte de dialogue. CSP est une défense supplémentaire, pas un remplacement d'un rendu sûr.</p>
+          <p>Arrêtez le serveur avec <code>Ctrl+C</code>.</p>
+        </section>
+        <section class="quiz-section" id="quiz" aria-labelledby="quiz-title"><div class="quiz-card">
+          <p class="quiz-kicker">Contrôle de connaissances</p><h2 id="quiz-title">Quiz — Stored XSS Node.js</h2><p class="quiz-lead">Vérifiez les notions de cette séance.</p>
+          <div class="quiz-facts"><span>▤ &nbsp;<strong>5</strong> questions</span><span>◷ &nbsp;<strong>5 min</strong></span><span>◎ &nbsp;<strong>70 %</strong> requis</span></div>
+          <div class="quiz-info" id="quiz-intro"><h3>INFORMATIONS</h3><ul><li>Une seule réponse correcte par question.</li><li>Les explications apparaissent à la fin.</li></ul></div>
+          <button class="primary-button" id="start-quiz" type="button">▶ &nbsp;Démarrer le quiz</button>
+          <div class="quiz-play" id="quiz-play" hidden><div class="quiz-progress-label"><span id="question-count"></span><span id="quiz-score" aria-live="polite"></span></div>
+            <div class="quiz-progress" role="progressbar" aria-label="Progression du quiz" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0"><span id="quiz-progress-fill"></span></div>
+            <h3 class="question" id="question-text" tabindex="-1"></h3><div class="answer-list" id="answer-list"></div>
+            <p class="feedback" id="feedback" aria-live="polite"></p><button class="primary-button" id="next-question" type="button" disabled>Question suivante</button>
+          </div><div class="quiz-result" id="quiz-result" aria-live="polite" hidden></div>
+        </div></section>
+        <section id="bilan"><h2>Bilan</h2><ul class="checklist">
+          <li>J'ai identifié la source, le stockage et le sink.</li><li>J'ai utilisé une preuve locale non destructive.</li><li>J'ai remplacé <code>innerHTML</code> par un rendu textuel.</li><li>J'ai retesté et compris le rôle de CSP.</li>
+        </ul>
+          <p><a class="source-link" href="./jour-15-stored-xss-node.md">Source Markdown</a> · <a class="source-link" href="./jour-14-sqli-node.html">← Leçon 14</a></p>
+        </section>
+      </article>
+      <footer>Documentation pédagogique · Web Pentest · Exercices sur des environnements autorisés uniquement.</footer>
+    </main>
+    <aside class="takeaway"><p class="side-label">À retenir</p><p>Les données venant de l'API sont non fiables au rendu ; utilisez le DOM comme texte.</p><a href="#quiz">Aller au quiz ↓</a></aside>
+  </div>
+  <script type="application/json" id="quiz-data">
+  [
+    {"prompt":"Qu'est-ce qui distingue une Stored XSS ?","answers":["Contenu stocké puis interprété lors de l'affichage","Uniquement un paramètre URL","Uniquement un cookie"],"correct":0,"explanation":"Le commentaire est conservé puis rendu à nouveau."},
+    {"prompt":"Quelle propriété interprète une chaîne comme du HTML ?","answers":["textContent","innerHTML","value"],"correct":1,"explanation":"innerHTML analyse la chaîne comme du balisage HTML."},
+    {"prompt":"Quelle propriété convient pour un commentaire texte ?","answers":["textContent","eval","document.write"],"correct":0,"explanation":"textContent insère le texte sans l'interpréter comme HTML."},
+    {"prompt":"Une CSP remplace-t-elle le correctif du code ?","answers":["Oui","Non, elle complète les protections"],"correct":1,"explanation":"Le sink doit tout de même être corrigé."},
+    {"prompt":"Où se trouve le sink de ce laboratoire ?","answers":["Dans le rendu DOM avec innerHTML","Dans SQLite","Dans DNS"],"correct":0,"explanation":"Le navigateur interprète la chaîne dans innerHTML."}
+  ]
+  </script>
+  <script src="./quiz.js"></script>
+</body>
+</html>

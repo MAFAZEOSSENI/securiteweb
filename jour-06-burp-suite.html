@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11131a">
+  <meta name="description" content="Apprendre à observer et rejouer des requêtes HTTP avec Burp Suite sur une application locale fictive.">
+  <title>Burp Suite — Web Pentest, Jour 6</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="reading-progress" aria-hidden="true"><span id="reading-progress-fill"></span></div>
+  <header class="topbar">
+    <a class="brand" href="./jour-05-reconnaissance.html" aria-label="Retour à la leçon 5"><span class="brand-mark" aria-hidden="true">WP</span><span>Web Pentest <span style="color:var(--quiet);font-weight:500">/ Formation</span></span></a>
+    <span class="topbar-note">Parcours débutant · Jour 6</span>
+  </header>
+  <div class="layout" id="top">
+    <nav class="toc" aria-label="Sommaire de la leçon"><p class="toc-title">Sur cette page</p><ul>
+      <li><a href="#objectifs">Objectifs</a></li><li><a href="#proxy">Proxy et HTTP</a></li><li><a href="#setup">Préparer Burp</a></li>
+      <li><a href="#laboratoire">ShopLab local</a></li><li class="sub"><a href="#intercept">Intercepter</a></li>
+      <li class="sub"><a href="#history">HTTP History</a></li><li class="sub"><a href="#repeater">Repeater</a></li>
+      <li class="sub"><a href="#cookie">Cookie fictif</a></li><li><a href="#defi">Défi et correction</a></li>
+      <li><a href="#quiz">Quiz · 5 questions</a></li><li><a href="#bilan">Bilan</a></li>
+    </ul></nav>
+    <main>
+      <div class="breadcrumbs">Formation <span>›</span> Analyse manuelle <span>›</span> Burp Suite</div>
+      <header><p class="eyebrow">Analyse manuelle · Leçon 06</p><h1>Burp Suite, interception HTTP et Repeater</h1>
+        <p class="intro">Apprenez à observer, suspendre, modifier et rejouer des requêtes HTTP — uniquement vers une application de laboratoire locale.</p>
+        <div class="meta"><span>◷ &nbsp;<strong>75–90 min</strong></span><span>◎ &nbsp;Niveau débutant</span><span>▤ &nbsp;<strong>Quiz · 5 questions</strong></span></div>
+      </header>
+      <aside class="callout" role="note"><strong>Usage autorisé uniquement.</strong> Le navigateur intégré doit visiter seulement <code>http://127.0.0.1:8000</code>. N'interceptez ni ne modifiez les échanges de sites tiers. Les identifiants et cookies de cette leçon sont fictifs.</aside>
+      <section class="learn-card" id="objectifs"><h2>Ce que vous allez apprendre</h2><ul>
+        <li>Comprendre le rôle du proxy Burp.</li><li>Intercepter et lire une requête locale.</li>
+        <li>Retrouver les échanges dans HTTP History.</li><li>Modifier une valeur de recherche avec Repeater.</li>
+        <li>Observer les en-têtes <code>Set-Cookie</code> et <code>Cookie</code>.</li>
+      </ul></section>
+      <article>
+        <section id="proxy"><h2>Proxy et échanges HTTP</h2>
+          <p>Burp se place entre le navigateur et l'application. Le navigateur envoie la requête au proxy, qui la transmet au serveur. Cela permet d'observer les échanges et, dans un périmètre autorisé, de suspendre ou modifier une requête.</p>
+          <div class="table-wrap"><table><thead><tr><th>Outil</th><th>Usage</th></tr></thead><tbody>
+            <tr><td>Proxy / Intercept</td><td>Suspendre ou transmettre une requête.</td></tr><tr><td>HTTP History</td><td>Retrouver les requêtes et réponses précédentes.</td></tr>
+            <tr><td>Repeater</td><td>Modifier et rejouer manuellement une requête.</td></tr><tr><td>Decoder</td><td>Encoder ou décoder certaines valeurs.</td></tr>
+          </tbody></table></div>
+          <p>Exemple :</p><pre><code>GET /search?q=phone HTTP/1.1
+Host: 127.0.0.1:8000
+Cookie: lab_session=demo-session</code></pre>
+          <p>Limitez le périmètre Burp à l'application de laboratoire. Laissez l'interception désactivée lorsque vous ne souhaitez pas suspendre les requêtes.</p>
+        </section>
+        <section id="setup"><h2>Préparer Burp Suite</h2>
+          <p>Lancez Burp Suite Community Edition sur Kali :</p><pre><code>burpsuite</code></pre>
+          <p>Si nécessaire :</p><pre><code>sudo apt update
+sudo apt install -y burpsuite</code></pre>
+          <p>Utilisez le navigateur intégré. Le listener local par défaut est généralement <code>127.0.0.1:8080</code>. Le serveur de l'exercice utilise le port <code>8000</code> pour éviter toute collision avec le proxy.</p>
+        </section>
+        <section id="laboratoire"><h2>Créer le ShopLab local</h2>
+          <p>Créez <code>lab.py</code> :</p><pre><code>mkdir -p ~/web-pentest/jour-06
+cd ~/web-pentest/jour-06
+nano lab.py</code></pre>
+          <p>Collez le serveur de démonstration puis enregistrez-le :</p>
+          <pre><code>from http.server import BaseHTTPRequestHandler, HTTPServer
+from urllib.parse import urlparse, parse_qs
+import json
+
+class LabHandler(BaseHTTPRequestHandler):
+    def send_json(self, status, data, headers=None):
+        body = json.dumps(data).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        for key, value in (headers or {}).items():
+            self.send_header(key, value)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        parsed = urlparse(self.path)
+        params = parse_qs(parsed.query)
+        if parsed.path == "/":
+            return self.send_json(200, {
+                "message": "ShopLab - Burp Training",
+                "routes": ["/search", "/login", "/profile"]
+            })
+        if parsed.path == "/search":
+            query = params.get("q", [""])[0]
+            products = ["Laptop", "Smartphone", "Headphones", "Keyboard"]
+            results = [item for item in products if query.lower() in item.lower()]
+            return self.send_json(200, {"query": query, "results": results})
+        if parsed.path == "/profile":
+            cookie = self.headers.get("Cookie", "")
+            if "lab_session=demo-session" in cookie:
+                return self.send_json(200, {
+                    "username": "demo", "role": "user",
+                    "message": "Profil fictif de laboratoire"
+                })
+            return self.send_json(401, {"error": "Authentification requise"})
+        return self.send_json(404, {"error": "Route inconnue"})
+
+    def do_POST(self):
+        if urlparse(self.path).path != "/login":
+            return self.send_json(404, {"error": "Route inconnue"})
+        length = int(self.headers.get("Content-Length", 0))
+        params = parse_qs(self.rfile.read(length).decode())
+        username = params.get("username", [""])[0]
+        password = params.get("password", [""])[0]
+        if username == "demo" and password == "demo123":
+            return self.send_json(200, {"message": "Connexion de démonstration réussie"}, {
+                "Set-Cookie": "lab_session=demo-session; Path=/"
+            })
+        return self.send_json(401, {"error": "Identifiants fictifs incorrects"})
+
+server = HTTPServer(("127.0.0.1", 8000), LabHandler)
+print("ShopLab local actif sur http://127.0.0.1:8000")
+server.serve_forever()</code></pre>
+          <p>Ce serveur est volontairement simplifié. Le compte et la session sont fictifs, statiques et prévisibles ; ils ne représentent pas un système de connexion réel.</p>
+          <p>Démarrez-le dans le premier terminal :</p><pre><code>python3 lab.py</code></pre>
+          <p>Dans un deuxième terminal, vérifiez l'application :</p><pre><code>curl -i http://127.0.0.1:8000/
+curl -i 'http://127.0.0.1:8000/search?q=phone'
+curl -i http://127.0.0.1:8000/profile</code></pre>
+          <p>Le profil sans cookie renvoie normalement <code>401</code>.</p>
+        </section>
+        <section id="intercept"><h2>Mission A — intercepter une requête</h2>
+          <ol><li>Dans le navigateur intégré de Burp, ouvre <code>http://127.0.0.1:8000/</code>.</li><li>Dans Proxy → Intercept, active temporairement l'interception.</li>
+            <li>Recharge la page et observe la requête suspendue.</li><li>Repère méthode, chemin, en-têtes et hôte.</li><li>Clique sur <strong>Forward</strong>.</li>
+            <li>Désactive l'interception pour naviguer normalement.</li></ol>
+          <p>Lorsqu'elle est activée, l'interception peut suspendre les requêtes jusqu'à ce qu'elles soient transmises ou supprimées.</p>
+        </section>
+        <section id="history"><h2>Mission B — HTTP History</h2>
+          <p>Dans <strong>Proxy → HTTP History</strong>, sélectionne la requête vers `/`. Compare requête et réponse : code HTTP, <code>Content-Type</code>, JSON, en-têtes et taille.</p>
+          <p>Effectue ensuite cette recherche dans le navigateur intégré, en restant sur localhost :</p><pre><code>http://127.0.0.1:8000/search?q=phone</code></pre>
+          <p>Retrouve-la dans History et identifie <code>q=phone</code>.</p>
+        </section>
+        <section id="repeater"><h2>Mission C — Repeater</h2>
+          <ol><li>Dans HTTP History, sélectionne `/search?q=phone`.</li><li>Choisis <strong>Send to Repeater</strong>.</li>
+            <li>Dans Repeater, remplace uniquement <code>phone</code> par <code>laptop</code> puis clique <strong>Send</strong>.</li>
+            <li>Essaie ensuite <code>keyboard</code>, <code>unknown</code> et une valeur vide.</li><li>Compare le contenu des réponses.</li></ol>
+          <p>Le but est d'observer comment une donnée locale est traitée, pas de lancer des tests sur un autre hôte.</p>
+        </section>
+        <section id="cookie"><h2>Mission D — observer un cookie fictif</h2>
+          <p>Envoie la connexion de démonstration à l'API locale :</p>
+          <pre><code>curl -i -X POST http://127.0.0.1:8000/login \
+  -H 'Content-Type: application/x-www-form-urlencoded' \
+  -d 'username=demo&amp;password=demo123'</code></pre>
+          <p>La réponse inclut <code>Set-Cookie</code>. Dans le navigateur intégré, utilise uniquement le compte fictif <code>demo</code> et le mot de passe fictif <code>demo123</code>, puis consulte <code>/profile</code>. Dans HTTP History, observe le <code>Cookie</code> renvoyé par le navigateur.</p>
+          <aside class="callout"><strong>Attention :</strong> le cookie du laboratoire est statique, prévisible et sans attributs de sécurité. Il est volontairement faible pour l'observation. Ne réutilisez jamais ces valeurs pour de vrais comptes.</aside>
+        </section>
+        <section id="defi"><h2>Défi et correction</h2>
+          <div class="challenge-box"><h3>À réaliser avant le corrigé</h3><ul><li>Interceptez un GET local et repérez ses paramètres.</li><li>Rejouez différentes recherches avec Repeater.</li>
+            <li>Observez le POST fictif et les champs envoyés.</li><li>Relevez <code>Set-Cookie</code> puis le <code>Cookie</code> envoyé à `/profile`.</li>
+            <li>Notez trois observations, risques éventuels et recommandations.</li></ul></div>
+          <details class="details-hint"><summary>Afficher la correction</summary>
+            <p>La recherche renvoie la liste attendue, et `/profile` refuse l'accès sans le cookie. Le login de démonstration utilise des identifiants codés en dur ; le jeton est constant et prévisible ; le cookie n'a ni <code>HttpOnly</code>, ni <code>SameSite</code>, ni expiration. En HTTP, il ne peut pas bénéficier de l'attribut <code>Secure</code>.</p>
+            <p>Dans une vraie application, utilisez des sessions aléatoires validées côté serveur, renouvelez-les après connexion, configurez les attributs de cookie adaptés, utilisez HTTPS, appliquez expiration/révocation et contrôles CSRF selon le contexte. Les entrées et autorisations doivent être vérifiées côté serveur.</p>
+          </details>
+        </section>
+        <section class="quiz-section" id="quiz" aria-labelledby="quiz-title"><div class="quiz-card">
+          <p class="quiz-kicker">Contrôle de connaissances</p><h2 id="quiz-title">Quiz — Burp Suite</h2><p class="quiz-lead">Vérifiez les notions de cette séance.</p>
+          <div class="quiz-facts"><span>▤ &nbsp;<strong>5</strong> questions</span><span>◷ &nbsp;<strong>5 min estimées</strong></span><span>◎ &nbsp;<strong>70 %</strong> requis</span></div>
+          <div class="quiz-info" id="quiz-intro"><h3>INFORMATIONS</h3><ul><li>Démarrez le quiz pour répondre.</li><li>Une seule réponse est correcte par question.</li><li>Explications à la fin.</li></ul></div>
+          <button class="primary-button" id="start-quiz" type="button">▶ &nbsp;Démarrer le quiz</button>
+          <div class="quiz-play" id="quiz-play" hidden><div class="quiz-progress-label"><span id="question-count"></span><span id="quiz-score" aria-live="polite"></span></div>
+            <div class="quiz-progress" role="progressbar" aria-label="Progression du quiz" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0"><span id="quiz-progress-fill"></span></div>
+            <h3 class="question" id="question-text" tabindex="-1"></h3><div class="answer-list" id="answer-list"></div>
+            <p class="feedback" id="feedback" aria-live="polite"></p><button class="primary-button" id="next-question" type="button" disabled>Question suivante</button>
+          </div><div class="quiz-result" id="quiz-result" aria-live="polite" hidden></div>
+        </div></section>
+        <section id="bilan"><h2>Bilan</h2><ul class="checklist">
+          <li><label><input type="checkbox"> J'ai lancé Burp Suite et ouvert son navigateur intégré.</label></li><li><label><input type="checkbox"> J'ai intercepté et transmis une requête locale.</label></li>
+          <li><label><input type="checkbox"> J'ai retrouvé les requêtes dans HTTP History.</label></li><li><label><input type="checkbox"> J'ai rejoué une recherche locale avec Repeater.</label></li>
+          <li><label><input type="checkbox"> J'ai observé le POST de démonstration.</label></li><li><label><input type="checkbox"> J'ai distingué Set-Cookie de Cookie.</label></li><li><label><input type="checkbox"> J'ai repéré les faiblesses du cookie fictif.</label></li>
+        </ul>
+        <p>Arrêtez ShopLab avec <code>Ctrl+C</code>.</p><aside class="callout"><strong>À retenir :</strong> Burp aide à observer et tester méthodiquement ; il ne remplace ni le raisonnement ni le périmètre autorisé.</aside>
+        <p><strong>Prochaine séance :</strong> <a href="./jour-07-idor-bola.html">IDOR/BOLA et contrôle d'accès</a>.</p>
+        <p><a class="source-link" href="./jour-06-burp-suite.md">Source Markdown</a></p><a class="source-link" href="./jour-05-reconnaissance.html">← Leçon 5</a>
+        </section>
+      </article>
+      <footer>Documentation pédagogique · Web Pentest · Exercices sur des environnements autorisés uniquement.</footer>
+    </main>
+    <aside class="takeaway"><p class="side-label">À retenir</p><p>HTTP History observe les échanges ; Repeater aide à comparer les réponses à des requêtes locales modifiées.</p><a href="#quiz">Aller au quiz ↓</a></aside>
+  </div>
+  <script type="application/json" id="quiz-data">
+  [
+    {"prompt":"Quel est le rôle principal de Burp Proxy ?","answers":["Compiler JavaScript","Intercepter et analyser des communications HTTP autorisées","Créer une base SQL","Modifier les permissions Linux"],"correct":1,"explanation":"Le proxy permet d'observer et d'intercepter des échanges autorisés."},
+    {"prompt":"À quoi sert Repeater ?","answers":["Scanner des ports UDP","Rejouer et modifier manuellement une requête","Créer des utilisateurs Linux","Installer TLS"],"correct":1,"explanation":"Repeater permet de rejouer et modifier manuellement une requête."},
+    {"prompt":"Quel en-tête serveur demande au navigateur de stocker un cookie ?","answers":["Cookie","Set-Cookie","Authorization","Accept"],"correct":1,"explanation":"Set-Cookie est envoyé par le serveur pour définir un cookie."},
+    {"prompt":"Quel en-tête le navigateur renvoie généralement pour transmettre un cookie ?","answers":["Set-Cookie","Cookie","Content-Length","Origin"],"correct":1,"explanation":"Le navigateur renvoie les cookies avec l'en-tête Cookie."},
+    {"prompt":"HttpOnly sert principalement à :","answers":["Chiffrer le cookie","Limiter l'accès au cookie depuis JavaScript","Bloquer tous les POST","Remplacer HTTPS"],"correct":1,"explanation":"HttpOnly limite l'accès au cookie depuis JavaScript ; il ne le chiffre pas."}
+  ]
+  </script>
+  <script src="./quiz.js"></script>
+</body>
+</html>

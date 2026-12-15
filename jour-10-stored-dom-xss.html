@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11131a">
+  <meta name="description" content="Étudier et corriger Stored XSS et DOM-based XSS dans un laboratoire local.">
+  <title>Stored XSS et DOM XSS — Web Pentest, Jour 10</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="reading-progress" aria-hidden="true"><span id="reading-progress-fill"></span></div>
+  <header class="topbar">
+    <a class="brand" href="./jour-09-reflected-xss.html" aria-label="Retour à la leçon 9"><span class="brand-mark">WP</span><span>Web Pentest / Formation</span></a>
+    <span class="topbar-note">Parcours intermédiaire · Jour 10</span>
+  </header>
+  <div class="layout" id="top">
+    <nav class="toc" aria-label="Sommaire de la leçon"><p class="toc-title">Sur cette page</p><ul>
+      <li><a href="#objectifs">Objectifs</a></li><li><a href="#concept">Stored et DOM XSS</a></li>
+      <li><a href="#laboratoire">Laboratoire local</a></li><li><a href="#tests">Investigation</a></li>
+      <li><a href="#correction">Correction</a></li><li><a href="#quiz">Quiz · 5 questions</a></li><li><a href="#bilan">Bilan</a></li>
+    </ul></nav>
+    <main>
+      <div class="breadcrumbs">Formation <span>›</span> OWASP <span>›</span> Cross-Site Scripting</div>
+      <header>
+        <p class="eyebrow">OWASP · Leçon 10</p><h1>Stored XSS et DOM-based XSS</h1>
+        <p class="intro">Suivez un commentaire depuis son envoi jusqu'à son affichage, puis repérez une source et un sink côté navigateur.</p>
+        <div class="meta"><span>◷ &nbsp;<strong>90–120 min</strong></span><span>◎ &nbsp;Intermédiaire</span><span>▤ &nbsp;<strong>Quiz · 5 questions</strong></span></div>
+      </header>
+      <aside class="callout" role="note"><strong>Laboratoire local uniquement.</strong> Le serveur écoute sur <code>127.0.0.1:8082</code> et stocke seulement des commentaires fictifs dans SQLite.</aside>
+      <section class="learn-card" id="objectifs"><h2>Ce que vous allez apprendre</h2><ul>
+        <li>Distinguer Stored, Reflected et DOM-based XSS.</li><li>Identifier la source et le sink d'une donnée.</li>
+        <li>Comprendre le rôle du stockage sans lui faire confiance.</li><li>Corriger le rendu HTML et le DOM.</li>
+      </ul></section>
+      <article>
+        <section id="concept"><h2>Deux chemins différents</h2>
+          <p>Une Stored XSS persiste côté serveur puis peut être interprétée à chaque affichage. Une DOM-based XSS naît dans le traitement JavaScript côté navigateur ; le fragment URL peut être lu sans être transmis au serveur.</p>
+          <div class="table-wrap"><table><thead><tr><th>Cas</th><th>Source</th><th>Sink</th></tr></thead><tbody>
+            <tr><td>Stored</td><td>Commentaire stocké</td><td>HTML généré pour la liste</td></tr>
+            <tr><td>DOM-based</td><td><code>location.hash</code></td><td><code>innerHTML</code></td></tr>
+          </tbody></table></div>
+        </section>
+        <section id="laboratoire"><h2>Créer le laboratoire</h2>
+          <p>Le serveur complet se trouve dans la <a href="./jour-10-stored-dom-xss.md">source Markdown</a>. Il utilise une requête SQL paramétrée : l'exercice porte sur le rendu, pas sur SQL.</p>
+          <pre><code>mkdir -p ~/web-pentest/jour-10
+cd ~/web-pentest/jour-10
+nano app.py
+python3 app.py</code></pre>
+          <p>Le rendu volontairement vulnérable ressemble à ceci :</p>
+          <pre><code>comments = "".join(
+    f"&lt;li&gt;{body}&lt;/li&gt;" for (body,) in get_comments()
+)
+document.querySelector("#output").innerHTML = input;</code></pre>
+        </section>
+        <section id="tests"><h2>Observer la persistance et le DOM</h2>
+          <pre><code>curl -i -X POST --data-urlencode "comment=Excellent produit !" \
+  http://127.0.0.1:8082/comments
+curl -i http://127.0.0.1:8082/</code></pre>
+          <p>Publiez d'abord une valeur HTML inoffensive comme <code>&lt;b&gt;TEST HTML&lt;/b&gt;</code> et observez son rendu dans le navigateur. Pour une preuve d'exécution dans ce laboratoire uniquement, une balise comme <code>&lt;img src=x onerror=alert('XSS lab')&gt;</code> affiche une boîte de dialogue ; ne tentez aucune lecture de cookie ni exfiltration.</p>
+          <p>Sur <code>/dom</code>, observez le lien entre <code>window.location.hash</code> et <code>innerHTML</code>. Le fragment n'apparaît pas dans la requête HTTP ; Burp seul ne suffit pas à observer son traitement navigateur.</p>
+          <div class="challenge-box"><h3>Défi et indices</h3><ul>
+            <li>Comparez la persistance du commentaire et l'entrée du fragment URL.</li>
+            <li><strong>Indice 1 :</strong> une donnée stockée reste non fiable.</li><li><strong>Indice 2 :</strong> identifiez la source avant de suivre la valeur.</li>
+            <li><strong>Indice 3 :</strong> utilisez un rendu texte plutôt que la construction de HTML.</li>
+          </ul></div>
+        </section>
+        <section id="correction"><h2>Correction et vérifications</h2>
+          <p>Échappez côté serveur dans le contexte HTML :</p>
+          <pre><code>comments = "".join(
+    f"&lt;li&gt;{html.escape(body, quote=True)}&lt;/li&gt;"
+    for (body,) in get_comments()
+)</code></pre>
+          <p>Dans le navigateur, préférez <code>textContent</code> :</p>
+          <pre><code>output.textContent = decodeURIComponent(location.hash.slice(1));</code></pre>
+          <p>Retestez les commentaires existants et nouveaux, puis le fragment URL. Si du HTML riche est requis, utilisez un assainisseur reconnu avec une liste d'autorisation stricte. Une CSP est complémentaire à l'encodage et à l'évitement des sinks dangereux.</p>
+        </section>
+        <section class="quiz-section" id="quiz" aria-labelledby="quiz-title"><div class="quiz-card">
+          <p class="quiz-kicker">Contrôle de connaissances</p><h2 id="quiz-title">Quiz — Stored XSS et DOM</h2><p class="quiz-lead">Vérifiez les notions de cette séance.</p>
+          <div class="quiz-facts"><span>▤ &nbsp;<strong>5</strong> questions</span><span>◷ &nbsp;<strong>5 min</strong></span><span>◎ &nbsp;<strong>70 %</strong> requis</span></div>
+          <div class="quiz-info" id="quiz-intro"><h3>INFORMATIONS</h3><ul><li>Une seule réponse correcte par question.</li><li>Les explications apparaissent à la fin.</li></ul></div>
+          <button class="primary-button" id="start-quiz" type="button">▶ &nbsp;Démarrer le quiz</button>
+          <div class="quiz-play" id="quiz-play" hidden><div class="quiz-progress-label"><span id="question-count"></span><span id="quiz-score" aria-live="polite"></span></div>
+            <div class="quiz-progress" role="progressbar" aria-label="Progression du quiz" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0"><span id="quiz-progress-fill"></span></div>
+            <h3 class="question" id="question-text" tabindex="-1"></h3><div class="answer-list" id="answer-list"></div>
+            <p class="feedback" id="feedback" aria-live="polite"></p><button class="primary-button" id="next-question" type="button" disabled>Question suivante</button>
+          </div><div class="quiz-result" id="quiz-result" aria-live="polite" hidden></div>
+        </div></section>
+        <section id="bilan"><h2>Bilan</h2><ul class="checklist">
+          <li>J'ai observé la persistance du commentaire.</li><li>J'ai identifié source et sink DOM.</li><li>J'ai corrigé les deux chemins de rendu.</li><li>J'ai retesté sans exécution JavaScript.</li>
+        </ul>
+          <p><strong>Prochaine séance :</strong> <a href="./jour-11-csrf-sessions.html">CSRF et sécurité des sessions</a>.</p>
+          <p><a class="source-link" href="./jour-10-stored-dom-xss.md">Source Markdown</a> · <a class="source-link" href="./jour-09-reflected-xss.html">← Leçon 9</a></p>
+        </section>
+      </article>
+      <footer>Documentation pédagogique · Web Pentest · Exercices sur des environnements autorisés uniquement.</footer>
+    </main>
+    <aside class="takeaway"><p class="side-label">À retenir</p><p>Un commentaire stocké reste une donnée non fiable ; traitez-le comme du texte au moment du rendu.</p><a href="#quiz">Aller au quiz ↓</a></aside>
+  </div>
+  <script type="application/json" id="quiz-data">
+  [
+    {"prompt":"Qu'est-ce qui distingue une Stored XSS ?","answers":["Valeur uniquement dans une URL","Contenu conservé puis affiché","Connexion SSH","Erreur SQL"],"correct":1,"explanation":"La donnée persiste et peut être servie plus tard."},
+    {"prompt":"Quelle propriété est un sink DOM dangereux ?","answers":["console.log","innerHTML","JSON.stringify","Math.random"],"correct":1,"explanation":"innerHTML interprète une chaîne comme du HTML."},
+    {"prompt":"Quelle propriété lit le fragment d'URL ?","answers":["location.hash","location.port","document.title","navigator.language"],"correct":0,"explanation":"Le fragment est accessible dans location.hash."},
+    {"prompt":"Quelle méthode affiche une valeur comme texte ?","answers":["eval","innerHTML","textContent","document.write"],"correct":2,"explanation":"textContent n'interprète pas la valeur comme du HTML."},
+    {"prompt":"Pourquoi encoder une valeur stockée à la sortie ?","answers":["Le stockage la rend fiable","Une valeur stockée peut toujours être contrôlée par un utilisateur"],"correct":1,"explanation":"Le stockage ne neutralise pas une entrée."}
+  ]
+  </script>
+  <script src="./quiz.js"></script>
+</body>
+</html>

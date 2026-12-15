@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11131a">
+  <meta name="description" content="Reconnaissance web sur un laboratoire local avec Nmap, WhatWeb et curl.">
+  <title>Reconnaissance Web — Web Pentest, Jour 5</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="reading-progress" aria-hidden="true"><span id="reading-progress-fill"></span></div>
+  <header class="topbar">
+    <a class="brand" href="./jour-04-linux-permissions.html" aria-label="Retour à la leçon 4"><span class="brand-mark" aria-hidden="true">WP</span><span>Web Pentest <span style="color:var(--quiet);font-weight:500">/ Formation</span></span></a>
+    <span class="topbar-note">Parcours débutant · Jour 5</span>
+  </header>
+  <div class="layout" id="top">
+    <nav class="toc" aria-label="Sommaire de la leçon">
+      <p class="toc-title">Sur cette page</p>
+      <ul>
+        <li><a href="#objectifs">Objectifs</a></li><li><a href="#recon">Reconnaissance</a></li>
+        <li><a href="#laboratoire">Laboratoire local</a></li><li><a href="#missions">Missions</a></li>
+        <li><a href="#defi">Défi et indices</a></li><li><a href="#correction">Correction</a></li>
+        <li><a href="#quiz">Quiz · 5 questions</a></li><li><a href="#bilan">Bilan</a></li>
+      </ul>
+    </nav>
+    <main>
+      <div class="breadcrumbs">Formation <span>›</span> Reconnaissance <span>›</span> Surface d'attaque</div>
+      <header>
+        <p class="eyebrow">Reconnaissance · Leçon 05</p>
+        <h1>Reconnaissance Web et cartographie de la surface d'attaque</h1>
+        <p class="intro">Avant de tester une fonctionnalité, définissez le périmètre et observez les services, routes et ressources de l'application autorisée.</p>
+        <div class="meta"><span>◷ &nbsp;<strong>75–90 min</strong></span><span>◎ &nbsp;Niveau débutant</span><span>▤ &nbsp;<strong>Quiz · 5 questions</strong></span></div>
+      </header>
+      <aside class="callout" role="note"><strong>Autorisation obligatoire.</strong> Tous les scans et requêtes de cette leçon visent le serveur du laboratoire sur <code>127.0.0.1</code>. N'effectuez pas de reconnaissance sur une cible tierce sans autorisation explicite.</aside>
+      <section class="learn-card" id="objectifs">
+        <h2>Ce que vous allez apprendre</h2>
+        <ul><li>Examiner un port local avec Nmap.</li><li>Utiliser WhatWeb et <code>curl</code> sur l'application de test.</li><li>Découvrir des ressources documentées par <code>robots.txt</code>.</li><li>Distinguer observation et vulnérabilité confirmée.</li></ul>
+      </section>
+      <article>
+        <section id="recon">
+          <h2>Qu'est-ce que la reconnaissance ?</h2>
+          <p>Un auditeur autorisé définit d'abord le périmètre, observe les services accessibles, examine les routes Web puis organise les pistes d'audit.</p>
+          <div class="table-wrap"><table><thead><tr><th>Phase</th><th>Exemple</th></tr></thead><tbody>
+            <tr><td>Définir la cible</td><td>Adresse explicitement autorisée.</td></tr>
+            <tr><td>Reconnaissance réseau</td><td>Port et service du laboratoire.</td></tr>
+            <tr><td>Reconnaissance Web</td><td>Pages, en-têtes et technologies observés.</td></tr>
+            <tr><td>Cartographie</td><td>Routes et fonctionnalités à vérifier.</td></tr>
+          </tbody></table></div>
+          <p>Nmap peut identifier des ports ouverts et tenter d'identifier leurs services. WhatWeb relève des indices sur les technologies et métadonnées Web. Ces résultats ne prouvent pas à eux seuls qu'une vulnérabilité existe.</p>
+          <p>Une application peut exposer des pages de connexion, API, formulaires, ressources statiques, routes administratives ou fichiers oubliés. Il faut relever les observations avant de conclure.</p>
+        </section>
+        <section id="laboratoire">
+          <h2>Créer ShopLab, cible locale fictive</h2>
+          <p>Vérifiez les outils ; installez-les sur Kali si nécessaire :</p>
+          <pre><code>nmap --version
+whatweb --version
+curl --version
+
+sudo apt update
+sudo apt install -y nmap whatweb curl</code></pre>
+          <p>Créez un petit site fictif :</p>
+          <pre><code>mkdir -p ~/web-pentest/jour-05/lab
+cd ~/web-pentest/jour-05/lab
+mkdir -p admin-test assets backup
+
+echo '&lt;h1&gt;ShopLab - Boutique de démonstration&lt;/h1&gt;&lt;p&gt;Bienvenue dans le laboratoire.&lt;/p&gt;' &gt; index.html
+echo '&lt;h1&gt;Connexion de démonstration&lt;/h1&gt;' &gt; admin-test/index.html
+echo 'Notes fictives - aucun secret réel' &gt; backup/notes.txt
+echo 'body { font-family: sans-serif; }' &gt; assets/style.css
+
+cat &gt; robots.txt &lt;&lt;'EOF'
+User-agent: *
+Disallow: /admin-test/
+Disallow: /backup/
+EOF</code></pre>
+          <p><code>robots.txt</code> donne des indications aux robots qui les respectent ; il ne contrôle pas les accès et ne protège pas les chemins qu'il mentionne.</p>
+          <p>Démarrez le serveur lié à la machine locale :</p>
+          <pre><code>python3 -m http.server 8080 --bind 127.0.0.1</code></pre>
+          <p>Gardez le terminal ouvert. L'application de test est disponible sur <code>http://127.0.0.1:8080</code>.</p>
+        </section>
+        <section id="missions">
+          <h2>Phase de reconnaissance</h2>
+          <h3>A — Port et service</h3>
+          <pre><code>nmap -sV -p 8080 127.0.0.1</code></pre>
+          <p>Notez le port, son état et le service que Nmap tente d'identifier. Cette commande vise un port précis de la cible locale, pas une plage de ports ni un hôte externe.</p>
+          <h3>B — Technologies et en-têtes Web</h3>
+          <pre><code>whatweb http://127.0.0.1:8080/
+curl -I http://127.0.0.1:8080/</code></pre>
+          <p>Comparez les informations : statut HTTP, en-têtes et indices technologiques. Un fingerprint peut être incomplet ou imprécis.</p>
+          <h3>C — Ressources accessibles</h3>
+          <pre><code>curl -i http://127.0.0.1:8080/
+curl -i http://127.0.0.1:8080/robots.txt
+curl -i http://127.0.0.1:8080/admin-test/
+curl -i http://127.0.0.1:8080/backup/
+curl -i http://127.0.0.1:8080/backup/notes.txt
+curl -i http://127.0.0.1:8080/assets/style.css</code></pre>
+          <p>Avec le serveur de démonstration, les chemins <code>admin-test</code> et <code>backup</code> sont volontairement servis avec un listing. Ils ne contiennent que des données fictives.</p>
+        </section>
+        <section id="defi">
+          <h2>Défi — cartographier ShopLab</h2>
+          <div class="challenge-box"><h3>Complétez le tableau</h3>
+            <div class="table-wrap"><table><thead><tr><th>Ressource</th><th>Méthode</th><th>Code</th><th>Observation / risque</th></tr></thead><tbody>
+              <tr><td>/</td><td>GET</td><td>?</td><td>?</td></tr><tr><td>/robots.txt</td><td>GET</td><td>?</td><td>?</td></tr>
+              <tr><td>/admin-test/</td><td>GET</td><td>?</td><td>?</td></tr><tr><td>/backup/</td><td>GET</td><td>?</td><td>?</td></tr>
+              <tr><td>/backup/notes.txt</td><td>GET</td><td>?</td><td>?</td></tr><tr><td>/assets/style.css</td><td>GET</td><td>?</td><td>?</td></tr>
+            </tbody></table></div>
+            <p>Quel service écoute localement ? Le listing est-il actif ? Qu'est-ce qui est une simple observation, et qu'est-ce qui demanderait une validation avant de qualifier un risque ?</p>
+          </div>
+          <details class="details-hint"><summary>Indice 1</summary><p>Nmap examine le port ; les requêtes HTTP révèlent les routes.</p></details>
+          <details class="details-hint"><summary>Indice 2</summary><p>Inspectez <code>robots.txt</code>, puis demandez séparément les chemins qui y sont mentionnés.</p></details>
+          <details class="details-hint"><summary>Indice 3</summary><p>Interprétez le statut avec le contenu réel de la réponse.</p></details>
+        </section>
+        <section id="correction">
+          <h2>Correction et mesures défensives</h2>
+          <details class="details-hint"><summary>Afficher les observations et recommandations</summary>
+            <p>Les ressources du laboratoire répondent avec succès ; un accès à un répertoire peut être redirigé vers sa version avec slash final, puis afficher un listing. Le comportement précis dépend du serveur et de sa version : consignez ce que vous observez.</p>
+            <ul><li>Désactivez les listings inutiles.</li><li>Stockez les sauvegardes hors de la racine Web.</li><li>Protégez les routes sensibles côté serveur.</li><li>Ne considérez pas <code>robots.txt</code> comme un contrôle d'accès.</li></ul>
+            <p>Un port ou une technologie détectée est une observation. Confirmez le contexte et l'impact avant de déclarer une vulnérabilité.</p>
+          </details>
+        </section>
+        <section class="quiz-section" id="quiz" aria-labelledby="quiz-title">
+          <div class="quiz-card"><p class="quiz-kicker">Contrôle de connaissances</p><h2 id="quiz-title">Quiz — reconnaissance Web</h2>
+            <p class="quiz-lead">Vérifiez les notions de cette séance.</p>
+            <div class="quiz-facts"><span>▤ &nbsp;<strong>5</strong> questions</span><span>◷ &nbsp;<strong>5 min estimées</strong></span><span>◎ &nbsp;<strong>70 %</strong> requis</span></div>
+            <div class="quiz-info" id="quiz-intro"><h3>INFORMATIONS</h3><ul><li>Démarrez le quiz pour répondre.</li><li>Une seule réponse est correcte par question.</li><li>Le résultat et les explications s'affichent à la fin.</li></ul></div>
+            <button class="primary-button" id="start-quiz" type="button">▶ &nbsp;Démarrer le quiz</button>
+            <div class="quiz-play" id="quiz-play" hidden><div class="quiz-progress-label"><span id="question-count"></span><span id="quiz-score" aria-live="polite"></span></div>
+              <div class="quiz-progress" role="progressbar" aria-label="Progression du quiz" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0"><span id="quiz-progress-fill"></span></div>
+              <h3 class="question" id="question-text" tabindex="-1"></h3><div class="answer-list" id="answer-list"></div>
+              <p class="feedback" id="feedback" aria-live="polite"></p><button class="primary-button" id="next-question" type="button" disabled>Question suivante</button>
+            </div><div class="quiz-result" id="quiz-result" aria-live="polite" hidden></div>
+          </div>
+        </section>
+        <section id="bilan"><h2>Bilan</h2>
+          <ul class="checklist"><li><label><input type="checkbox"> J'ai créé une cible Web fictive et locale.</label></li><li><label><input type="checkbox"> J'ai examiné uniquement le port 8080 sur 127.0.0.1.</label></li><li><label><input type="checkbox"> J'ai comparé WhatWeb et les en-têtes HTTP.</label></li><li><label><input type="checkbox"> J'ai consulté robots.txt et les ressources indiquées.</label></li><li><label><input type="checkbox"> Je distingue observation et vulnérabilité confirmée.</label></li></ul>
+          <p>Arrêtez le serveur de démonstration avec <code>Ctrl+C</code>.</p><aside class="callout"><strong>À retenir :</strong> identifier, observer, comprendre, cartographier, tester et valider. Les outils ne remplacent ni l'analyse ni le respect du périmètre.</aside>
+          <p><strong>Prochaine séance :</strong> <a href="./jour-06-burp-suite.html">Burp Suite : intercepter et analyser les requêtes HTTP</a>.</p>
+          <p><a class="source-link" href="./jour-05-reconnaissance.md">Source Markdown</a></p><a class="source-link" href="./jour-04-linux-permissions.html">← Leçon 4</a>
+        </section>
+      </article>
+      <footer>Documentation pédagogique · Web Pentest · Exercices sur des environnements autorisés uniquement.</footer>
+    </main>
+    <aside class="takeaway"><p class="side-label">À retenir</p><p>Un port ouvert ou une technologie détectée est une piste à vérifier, pas une conclusion.</p><a href="#quiz">Aller au quiz ↓</a></aside>
+  </div>
+  <script type="application/json" id="quiz-data">
+  [
+    {"prompt":"Quel outil aide à identifier les ports ouverts ?","answers":["Nmap","Nano","chmod","mkdir"],"correct":0,"explanation":"Nmap peut identifier des ports et tenter de reconnaître des services."},
+    {"prompt":"WhatWeb sert principalement à :","answers":["Modifier des permissions Linux","Identifier des technologies Web","Créer une base SQL","Chiffrer HTTPS"],"correct":1,"explanation":"WhatWeb relève des indices sur les technologies Web."},
+    {"prompt":"Le fichier robots.txt :","answers":["Protège automatiquement les pages","Bloque les auditeurs","Peut révéler des chemins mais ne protège pas les ressources","Chiffre le site"],"correct":2,"explanation":"robots.txt n'est pas une barrière d'accès."},
+    {"prompt":"Un port ouvert signifie :","answers":["Une vulnérabilité confirmée","Un service accessible à examiner dans le périmètre autorisé","Une compromission","Un accès administrateur"],"correct":1,"explanation":"Un service accessible est une observation, pas une vulnérabilité confirmée."},
+    {"prompt":"Un code HTTP 403 signifie généralement :","answers":["Ressource autorisée","Accès refusé par le serveur","Connexion TCP impossible","Erreur DNS"],"correct":1,"explanation":"403 indique généralement que le serveur refuse l'accès à la ressource."}
+  ]
+  </script>
+  <script src="./quiz.js"></script>
+</body>
+</html>

@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11131a">
+  <meta name="description" content="Comprendre et corriger une SQL Injection avec une application Python et SQLite locale.">
+  <title>SQL Injection — Web Pentest, Jour 8</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="reading-progress" aria-hidden="true"><span id="reading-progress-fill"></span></div>
+  <header class="topbar"><a class="brand" href="./jour-07-idor-bola.html" aria-label="Retour à la leçon 7"><span class="brand-mark" aria-hidden="true">WP</span><span>Web Pentest <span style="color:var(--quiet);font-weight:500">/ Formation</span></span></a><span class="topbar-note">Parcours débutant · Jour 8</span></header>
+  <div class="layout" id="top">
+    <nav class="toc" aria-label="Sommaire de la leçon"><p class="toc-title">Sur cette page</p><ul>
+      <li><a href="#objectifs">Objectifs</a></li><li><a href="#concept">Comprendre SQLi</a></li><li><a href="#laboratoire">Laboratoire local</a></li>
+      <li><a href="#baseline">Comportement normal</a></li><li><a href="#defi">Défi et indices</a></li><li><a href="#correction">Correction</a></li>
+      <li><a href="#defense">Vérifications défensives</a></li><li><a href="#quiz">Quiz · 5 questions</a></li><li><a href="#bilan">Bilan</a></li>
+    </ul></nav>
+    <main>
+      <div class="breadcrumbs">Formation <span>›</span> OWASP <span>›</span> Injection SQL</div>
+      <header><p class="eyebrow">OWASP · Leçon 08</p><h1>SQL Injection (SQLi)</h1>
+        <p class="intro">Observez comment une entrée utilisateur peut modifier la logique d'une requête SQL, puis corrigez le problème avec une requête paramétrée dans une application locale.</p>
+        <div class="meta"><span>◷ &nbsp;<strong>90 min</strong></span><span>◎ &nbsp;Débutant intermédiaire</span><span>▤ &nbsp;<strong>Quiz · 5 questions</strong></span></div>
+      </header>
+      <aside class="callout" role="note"><strong>Laboratoire autorisé uniquement.</strong> Le serveur vulnérable écoute sur <code>127.0.0.1:8002</code> et utilise une base SQLite fictive. Ne déployez pas ce code et n'envoyez pas les exemples à un site tiers.</aside>
+      <section class="learn-card" id="objectifs"><h2>Ce que vous allez apprendre</h2><ul>
+        <li>Repérer une concaténation non sûre dans une requête.</li><li>Comparer les résultats normaux et inattendus localement.</li>
+        <li>Comprendre la cause d'une SQLi.</li><li>Corriger et retester avec une requête paramétrée.</li>
+      </ul></section>
+      <article>
+        <section id="concept"><h2>Comment une recherche peut devenir vulnérable</h2>
+          <p>Un client peut envoyer un terme de recherche dans le paramètre <code>q</code> :</p>
+          <pre><code>GET /search?q=Laptop HTTP/1.1
+Host: 127.0.0.1:8002</code></pre>
+          <p>Le risque apparaît lorsque le serveur concatène cette valeur directement dans le code SQL :</p>
+          <pre><code>query = "SELECT * FROM products WHERE name = '" + user_input + "'"</code></pre>
+          <p>Le moteur SQL peut alors interpréter une partie de l'entrée comme de la syntaxe. L'impact dépend de la requête, des privilèges SQL et de l'architecture ; une SQLi ne signifie pas automatiquement que toute la base est accessible.</p>
+        </section>
+        <section id="laboratoire"><h2>Créer le laboratoire SQLite local</h2>
+          <p>Vérifiez Python, SQLite et curl. Installez SQLite CLI sur Kali si nécessaire :</p>
+          <pre><code>python3 --version
+sqlite3 --version
+curl --version
+
+sudo apt update
+sudo apt install -y sqlite3</code></pre>
+          <p>Créez le fichier de l'application :</p><pre><code>mkdir -p ~/web-pentest/jour-08
+cd ~/web-pentest/jour-08
+nano app.py</code></pre>
+          <p>Ajoutez le serveur suivant. La recherche est volontairement vulnérable ; les erreurs détaillées sont conservées dans le terminal plutôt que renvoyées au client :</p>
+          <pre><code>from http.server import BaseHTTPRequestHandler, HTTPServer
+from urllib.parse import urlparse, parse_qs
+import sqlite3
+import json
+
+DB = "lab.db"
+
+def init_db():
+    with sqlite3.connect(DB) as conn:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS products (
+                id INTEGER PRIMARY KEY,
+                name TEXT,
+                price INTEGER
+            )
+        """)
+        count = conn.execute("SELECT COUNT(*) FROM products").fetchone()[0]
+        if count == 0:
+            conn.executemany(
+                "INSERT INTO products (name, price) VALUES (?, ?)",
+                [
+                    ("Laptop", 250000),
+                    ("Smartphone", 150000),
+                    ("Keyboard", 15000),
+                    ("Mouse", 8000),
+                    ("Headphones", 25000),
+                ],
+            )
+
+class Handler(BaseHTTPRequestHandler):
+    def send_json(self, status, data):
+        body = json.dumps(data, indent=2).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        parsed = urlparse(self.path)
+        if parsed.path == "/":
+            return self.send_json(200, {
+                "application": "SQL Injection Lab",
+                "endpoint": "/search?q=product_name"
+            })
+        if parsed.path != "/search":
+            return self.send_json(404, {"error": "Route inconnue"})
+
+        params = parse_qs(parsed.query)
+        user_input = params.get("q", [""])[0]
+        conn = sqlite3.connect(DB)
+        query = (
+            "SELECT id, name, price FROM products "
+            "WHERE name = '" + user_input + "'"
+        )
+        try:
+            rows = conn.execute(query).fetchall()
+        except sqlite3.Error as error:
+            print("Erreur SQL du laboratoire :", error)
+            return self.send_json(400, {"error": "Requête invalide"})
+        finally:
+            conn.close()
+
+        results = [
+            {"id": row[0], "name": row[1], "price": row[2]}
+            for row in rows
+        ]
+        return self.send_json(200, {"query": user_input, "results": results})
+
+init_db()
+server = HTTPServer(("127.0.0.1", 8002), Handler)
+print("SQLi Lab local actif sur http://127.0.0.1:8002")
+server.serve_forever()</code></pre>
+          <p>Démarrez l'application :</p><pre><code>python3 app.py</code></pre>
+        </section>
+        <section id="baseline"><h2>Observer le comportement normal</h2>
+          <p>Dans un deuxième terminal :</p>
+          <pre><code>curl -i http://127.0.0.1:8002/
+
+curl -i --get --data-urlencode "q=Laptop" \
+  http://127.0.0.1:8002/search
+
+curl -i --get --data-urlencode "q=Tablet" \
+  http://127.0.0.1:8002/search</code></pre>
+          <p>La baseline attendue : <code>Laptop</code> renvoie un produit et <code>Tablet</code> une liste vide.</p>
+        </section>
+        <section id="defi"><h2>Défi SQLi — localhost uniquement</h2>
+          <div class="challenge-box"><h3>Avant de consulter le corrigé</h3><ul>
+            <li>Comparez les recherches normales et inexistantes.</li><li>Envoyez une entrée contenant une apostrophe et comparez la réponse.</li>
+            <li>Testez une condition logique uniquement sur cette API locale.</li><li>Comparez le code HTTP et le nombre de résultats.</li>
+            <li>Expliquez pourquoi le comportement diffère.</li>
+          </ul><div class="table-wrap"><table><thead><tr><th>Test</th><th>Entrée</th><th>Code</th><th>Conclusion</th></tr></thead><tbody>
+            <tr><td>Normal</td><td>Laptop</td><td>?</td><td>?</td></tr><tr><td>Inexistant</td><td>Tablet</td><td>?</td><td>?</td></tr>
+            <tr><td>Apostrophe</td><td>'</td><td>?</td><td>?</td></tr><tr><td>Condition logique</td><td>À tester</td><td>?</td><td>?</td></tr>
+          </tbody></table></div></div>
+          <details class="details-hint"><summary>Indice 1</summary><p>Une apostrophe peut fermer la chaîne SQL attendue.</p></details>
+          <details class="details-hint"><summary>Indice 2</summary><p><code>1=1</code> est vrai ; <code>1=2</code> est faux. Réfléchissez au rôle de <code>OR</code>.</p></details>
+          <details class="details-hint"><summary>Indice 3</summary><p>Repérez l'ajout direct de <code>user_input</code> après <code>WHERE name = '</code>.</p></details>
+        </section>
+        <section id="correction"><h2>Correction — à consulter après le défi</h2>
+          <details class="details-hint"><summary>Afficher le test local et la correction</summary>
+            <p>Uniquement dans le laboratoire, cette entrée montre comment la condition SQL peut être modifiée :</p>
+            <pre><code>curl -i --get --data-urlencode "q=' OR '1'='1" \
+  http://127.0.0.1:8002/search</code></pre>
+            <p>Dans cette application, l'entrée peut faire apparaître tous les produits fictifs. Ne l'envoyez qu'à l'API locale de l'exercice.</p>
+            <p>Remplacez la concaténation par une requête paramétrée :</p>
+            <pre><code>query = """
+    SELECT id, name, price
+    FROM products
+    WHERE name = ?
+"""
+rows = conn.execute(query, (user_input,)).fetchall()</code></pre>
+            <p>Le moteur reçoit la valeur séparément de la structure SQL. Ne vous contentez pas de supprimer les apostrophes ou de bloquer quelques caractères.</p>
+            <p>Arrêtez avec <code>Ctrl+C</code>, redémarrez <code>python3 app.py</code>, puis retestez les cas normaux, l'apostrophe et la condition logique.</p>
+          </details>
+        </section>
+        <section id="defense"><h2>Vérifications et mesures défensives</h2>
+          <div class="table-wrap"><table><thead><tr><th>Test</th><th>Avant correction</th><th>Après correction</th></tr></thead><tbody>
+            <tr><td>Recherche normale</td><td>Produit trouvé</td><td>Produit trouvé</td></tr><tr><td>Produit absent</td><td>Liste vide</td><td>Liste vide</td></tr>
+            <tr><td>Apostrophe</td><td>Peut provoquer une erreur SQL</td><td>Traitée comme une donnée</td></tr><tr><td>Condition logique</td><td>Peut modifier le filtre</td><td>Ne modifie pas la structure SQL</td></tr>
+          </tbody></table></div>
+          <p>En production, combinez requêtes paramétrées, moindre privilège SQL, validation des types et longueurs, erreurs génériques côté client et journaux protégés. La validation seule ne remplace pas le paramétrage SQL.</p>
+        </section>
+        <section class="quiz-section" id="quiz" aria-labelledby="quiz-title"><div class="quiz-card">
+          <p class="quiz-kicker">Contrôle de connaissances</p><h2 id="quiz-title">Quiz — SQL Injection</h2><p class="quiz-lead">Vérifiez les notions de cette séance.</p>
+          <div class="quiz-facts"><span>▤ &nbsp;<strong>5</strong> questions</span><span>◷ &nbsp;<strong>5 min estimées</strong></span><span>◎ &nbsp;<strong>70 %</strong> requis</span></div>
+          <div class="quiz-info" id="quiz-intro"><h3>INFORMATIONS</h3><ul><li>Démarrez le quiz pour répondre.</li><li>Une seule réponse est correcte par question.</li><li>Explications à la fin.</li></ul></div>
+          <button class="primary-button" id="start-quiz" type="button">▶ &nbsp;Démarrer le quiz</button>
+          <div class="quiz-play" id="quiz-play" hidden><div class="quiz-progress-label"><span id="question-count"></span><span id="quiz-score" aria-live="polite"></span></div>
+            <div class="quiz-progress" role="progressbar" aria-label="Progression du quiz" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0"><span id="quiz-progress-fill"></span></div>
+            <h3 class="question" id="question-text" tabindex="-1"></h3><div class="answer-list" id="answer-list"></div>
+            <p class="feedback" id="feedback" aria-live="polite"></p><button class="primary-button" id="next-question" type="button" disabled>Question suivante</button>
+          </div><div class="quiz-result" id="quiz-result" aria-live="polite" hidden></div>
+        </div></section>
+        <section id="bilan"><h2>Bilan</h2><ul class="checklist">
+          <li><label><input type="checkbox"> J'ai créé le laboratoire SQLite local.</label></li><li><label><input type="checkbox"> J'ai observé une recherche normale et une recherche sans résultat.</label></li>
+          <li><label><input type="checkbox"> J'ai comparé le comportement d'une entrée avec apostrophe.</label></li><li><label><input type="checkbox"> J'ai compris la cause de la SQLi dans le code.</label></li>
+          <li><label><input type="checkbox"> J'ai corrigé avec un paramètre lié et retesté.</label></li>
+        </ul><p>Arrêtez le serveur de test avec <code>Ctrl+C</code>.</p>
+          <aside class="callout"><strong>À retenir :</strong> identifiez l'entrée contrôlée, suivez-la dans le code, comprenez la requête, comparez le comportement et retestez après correction.</aside>
+          <p><strong>Prochaine séance :</strong> <a href="./jour-09-reflected-xss.html">XSS réfléchie en environnement local, avec des preuves non destructives</a>.</p><p><a class="source-link" href="./jour-08-sqli.md">Source Markdown</a></p><a class="source-link" href="./jour-07-idor-bola.html">← Leçon 7</a>
+        </section>
+      </article>
+      <footer>Documentation pédagogique · Web Pentest · Exercices sur des environnements autorisés uniquement.</footer>
+    </main>
+    <aside class="takeaway"><p class="side-label">À retenir</p><p>Une requête paramétrée transmet une entrée comme donnée, sans la laisser modifier la structure SQL.</p><a href="#quiz">Aller au quiz ↓</a></aside>
+  </div>
+  <script type="application/json" id="quiz-data">
+  [
+    {"prompt":"Qu'est-ce qui rend la requête vulnérable ?","answers":["L'utilisation de SQLite","La concaténation directe des entrées utilisateur dans SQL","L'utilisation de Python","Le fait que la base soit locale"],"correct":1,"explanation":"La concaténation permet à l'entrée de devenir partie du code SQL."},
+    {"prompt":"Que signifie SQL Injection ?","answers":["Un problème CSS","Une modification non autorisée de la logique SQL via une entrée contrôlée","Un problème DNS","Une erreur de certificat TLS"],"correct":1,"explanation":"Une SQLi altère la logique SQL via une donnée contrôlée."},
+    {"prompt":"Quel est le meilleur moyen de corriger cette SQLi ?","answers":["Supprimer tous les espaces","Bloquer uniquement les apostrophes","Utiliser une requête paramétrée","Cacher l'URL"],"correct":2,"explanation":"Les paramètres liés séparent la valeur de la structure SQL."},
+    {"prompt":"Une condition 1=1 est :","answers":["Toujours fausse","Toujours vraie","Une commande Python","Toujours une erreur de syntaxe"],"correct":1,"explanation":"1=1 est une condition toujours vraie."},
+    {"prompt":"La validation des entrées seule suffit-elle à prévenir toutes les SQLi ?","answers":["Oui","Non, les requêtes paramétrées restent essentielles"],"correct":1,"explanation":"La validation ne remplace pas l'utilisation de paramètres SQL liés."}
+  ]
+  </script>
+  <script src="./quiz.js"></script>
+</body>
+</html>

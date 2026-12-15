@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11131a">
+  <meta name="description" content="Tester et corriger une BOLA/IDOR dans une API REST locale.">
+  <title>BOLA / IDOR — Web Pentest, Jour 13</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="reading-progress" aria-hidden="true"><span id="reading-progress-fill"></span></div>
+  <header class="topbar">
+    <a class="brand" href="./jour-12-jwt-api.html" aria-label="Retour à la leçon 12"><span class="brand-mark">WP</span><span>Web Pentest / Formation</span></a>
+    <span class="topbar-note">Parcours intermédiaire · Jour 13</span>
+  </header>
+  <div class="layout" id="top">
+    <nav class="toc" aria-label="Sommaire de la leçon"><p class="toc-title">Sur cette page</p><ul>
+      <li><a href="#objectifs">Objectifs</a></li><li><a href="#concept">Authentification et autorisation</a></li>
+      <li><a href="#laboratoire">OrderLab local</a></li><li><a href="#tests">Tests d'accès</a></li>
+      <li><a href="#correction">Correction</a></li><li><a href="#quiz">Quiz · 5 questions</a></li><li><a href="#bilan">Bilan</a></li>
+    </ul></nav>
+    <main>
+      <div class="breadcrumbs">Formation <span>›</span> API REST <span>›</span> Contrôle d'accès</div>
+      <header>
+        <p class="eyebrow">API REST · Leçon 13</p><h1>BOLA / IDOR dans une API</h1>
+        <p class="intro">Utilisez deux identités de laboratoire pour vérifier si l'API protège chaque commande, puis corrigez le contrôle de propriété côté serveur.</p>
+        <div class="meta"><span>◷ &nbsp;<strong>90–120 min</strong></span><span>◎ &nbsp;Intermédiaire</span><span>▤ &nbsp;<strong>Quiz · 5 questions</strong></span></div>
+      </header>
+      <aside class="callout" role="note"><strong>Laboratoire local uniquement.</strong> OrderLab écoute sur <code>127.0.0.1:3000</code>. Les comptes, tokens et commandes sont fictifs.</aside>
+      <section class="learn-card" id="objectifs"><h2>Ce que vous allez apprendre</h2><ul>
+        <li>Distinguer authentification et autorisation.</li><li>Tester deux comptes fictifs.</li>
+        <li>Repérer un contrôle de propriété absent.</li><li>Corriger la route et vérifier les accès croisés.</li>
+      </ul></section>
+      <article>
+        <section id="concept"><h2>Un JWT valide n'accorde pas tous les droits</h2>
+          <p>L'authentification établit l'identité ; l'autorisation décide si cette identité peut accéder à un objet ou effectuer une action. BOLA (*Broken Object Level Authorization*), aussi appelé IDOR, apparaît quand le serveur accepte un identifiant sans vérifier le propriétaire ou la permission correspondante.</p>
+          <p>Un identifiant difficile à deviner réduit l'énumération, mais ne remplace jamais le contrôle d'accès côté serveur.</p>
+        </section>
+        <section id="laboratoire"><h2>Créer OrderLab</h2>
+          <p>Le serveur Express complet est dans la <a href="./jour-13-bola-api.md">source Markdown</a>. Il vérifie correctement le JWT, filtre la liste par utilisateur, mais la route de détail est volontairement vulnérable.</p>
+          <pre><code>mkdir -p ~/web-pentest/jour-13
+cd ~/web-pentest/jour-13
+npm init -y
+npm install express jsonwebtoken
+export JWT_SECRET="$(openssl rand -hex 32)"
+node server.js</code></pre>
+          <p>Le serveur utilise le port <code>3000</code>, comme d'autres laboratoires du parcours : arrêtez les autres serveurs avant de le lancer.</p>
+        </section>
+        <section id="tests"><h2>Comparer deux utilisateurs</h2>
+          <p>Récupérez les tokens fictifs <code>TOKEN_A</code> (student) et <code>TOKEN_B</code> (bob) selon la source Markdown. Comparez les listes, puis demandez une commande appartenant à l'autre compte :</p>
+          <pre><code>curl -i http://127.0.0.1:3000/api/orders \
+  -H "Authorization: Bearer $TOKEN_A"
+curl -i http://127.0.0.1:3000/api/orders/ORD-2001 \
+  -H "Authorization: Bearer $TOKEN_A"</code></pre>
+          <p>Répétez avec les commandes fictives de Bob. Dans Burp Repeater, modifiez uniquement le chemin de la commande et comparez la réponse. Restez sur cette API locale.</p>
+          <div class="challenge-box"><h3>Défi et indices</h3><ul>
+            <li>Comparez les filtres de la route liste et de la route détail.</li>
+            <li><strong>Indice 1 :</strong> <code>req.params.id</code> vient de la requête ; <code>req.user.id</code> vient du token vérifié.</li>
+            <li><strong>Indice 2 :</strong> la recherche de détail filtre-t-elle aussi par propriétaire ?</li>
+            <li><strong>Indice 3 :</strong> cherchez l'objet par identifiant et propriétaire simultanément.</li>
+          </ul></div>
+        </section>
+        <section id="correction"><h2>Correction et vérifications</h2>
+          <p>La requête vulnérable cherche uniquement par identifiant :</p>
+          <pre><code>const order = orders.find((item) =&gt; item.id === req.params.id);</code></pre>
+          <p>Ajoutez le propriétaire comme condition :</p>
+          <pre><code>const order = orders.find(
+  (item) =&gt; item.id === req.params.id &amp;&amp; item.ownerId === req.user.id
+);
+if (!order) return res.status(404).json({ error: "Commande introuvable" });</code></pre>
+          <p>En PostgreSQL, incluez `id` et `owner_id` dans la même requête paramétrée. Vérifiez que le propriétaire obtient sa commande, qu'un autre utilisateur reçoit <code>404</code> et que les listes demeurent filtrées.</p>
+          <p>Arrêtez le serveur avec <code>Ctrl+C</code>.</p>
+        </section>
+        <section class="quiz-section" id="quiz" aria-labelledby="quiz-title"><div class="quiz-card">
+          <p class="quiz-kicker">Contrôle de connaissances</p><h2 id="quiz-title">Quiz — BOLA / IDOR</h2><p class="quiz-lead">Vérifiez les notions de cette séance.</p>
+          <div class="quiz-facts"><span>▤ &nbsp;<strong>5</strong> questions</span><span>◷ &nbsp;<strong>5 min</strong></span><span>◎ &nbsp;<strong>70 %</strong> requis</span></div>
+          <div class="quiz-info" id="quiz-intro"><h3>INFORMATIONS</h3><ul><li>Une seule réponse correcte par question.</li><li>Les explications apparaissent à la fin.</li></ul></div>
+          <button class="primary-button" id="start-quiz" type="button">▶ &nbsp;Démarrer le quiz</button>
+          <div class="quiz-play" id="quiz-play" hidden><div class="quiz-progress-label"><span id="question-count"></span><span id="quiz-score" aria-live="polite"></span></div>
+            <div class="quiz-progress" role="progressbar" aria-label="Progression du quiz" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0"><span id="quiz-progress-fill"></span></div>
+            <h3 class="question" id="question-text" tabindex="-1"></h3><div class="answer-list" id="answer-list"></div>
+            <p class="feedback" id="feedback" aria-live="polite"></p><button class="primary-button" id="next-question" type="button" disabled>Question suivante</button>
+          </div><div class="quiz-result" id="quiz-result" aria-live="polite" hidden></div>
+        </div></section>
+        <section id="bilan"><h2>Bilan</h2><ul class="checklist">
+          <li>J'ai comparé deux comptes fictifs.</li><li>J'ai identifié le contrôle de propriété manquant.</li><li>J'ai corrigé et retesté les accès.</li>
+        </ul>
+          <p><strong>Prochaine séance :</strong> <a href="./jour-14-sqli-node.html">SQL Injection dans une API Node.js</a>.</p>
+          <p><a class="source-link" href="./jour-13-bola-api.md">Source Markdown</a> · <a class="source-link" href="./jour-12-jwt-api.html">← Leçon 12</a></p>
+        </section>
+      </article>
+      <footer>Documentation pédagogique · Web Pentest · Exercices sur des environnements autorisés uniquement.</footer>
+    </main>
+    <aside class="takeaway"><p class="side-label">À retenir</p><p>Un identifiant de ressource n'est jamais une preuve d'autorisation.</p><a href="#quiz">Aller au quiz ↓</a></aside>
+  </div>
+  <script type="application/json" id="quiz-data">
+  [
+    {"prompt":"Que signifie BOLA ?","answers":["Broken Object Level Authorization","Basic Online Login Authentication","Browser Object Local Access"],"correct":0,"explanation":"BOLA décrit un contrôle d'autorisation absent au niveau d'un objet."},
+    {"prompt":"Quelle différence entre authentification et autorisation ?","answers":["Aucune","Identité et permissions","Chiffrement et encodage"],"correct":1,"explanation":"Connaître l'identité ne détermine pas les droits sur chaque ressource."},
+    {"prompt":"Quel contrôle manque dans la route de détail ?","answers":["Le port","La propriété de la commande","Le mot de passe"],"correct":1,"explanation":"La route cherche seulement par identifiant."},
+    {"prompt":"Un UUID prévient-il à lui seul une IDOR ?","answers":["Oui","Non"],"correct":1,"explanation":"Un identifiant opaque ne remplace pas l'autorisation."},
+    {"prompt":"Où le contrôle d'accès doit-il s'appliquer ?","answers":["Dans le navigateur uniquement","Dans le backend, sur chaque ressource et action"],"correct":1,"explanation":"Le serveur doit appliquer la politique d'accès."}
+  ]
+  </script>
+  <script src="./quiz.js"></script>
+</body>
+</html>

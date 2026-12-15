@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11131a">
+  <meta name="description" content="Comprendre CSRF, cookies de session et vérification de token dans un laboratoire local.">
+  <title>CSRF et sessions — Web Pentest, Jour 11</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="reading-progress" aria-hidden="true"><span id="reading-progress-fill"></span></div>
+  <header class="topbar">
+    <a class="brand" href="./jour-10-stored-dom-xss.html" aria-label="Retour à la leçon 10"><span class="brand-mark">WP</span><span>Web Pentest / Formation</span></a>
+    <span class="topbar-note">Parcours intermédiaire · Jour 11</span>
+  </header>
+  <div class="layout" id="top">
+    <nav class="toc" aria-label="Sommaire de la leçon"><p class="toc-title">Sur cette page</p><ul>
+      <li><a href="#objectifs">Objectifs</a></li><li><a href="#concept">CSRF et sessions</a></li>
+      <li><a href="#laboratoire">Laboratoire local</a></li><li><a href="#tests">Test contrôlé</a></li>
+      <li><a href="#correction">Correction</a></li><li><a href="#quiz">Quiz · 5 questions</a></li><li><a href="#bilan">Bilan</a></li>
+    </ul></nav>
+    <main>
+      <div class="breadcrumbs">Formation <span>›</span> Sessions Web <span>›</span> CSRF</div>
+      <header>
+        <p class="eyebrow">Sessions Web · Leçon 11</p><h1>CSRF et sécurité des sessions</h1>
+        <p class="intro">Comprenez comment une action authentifiée peut être déclenchée sans consentement, puis vérifiez un token CSRF côté serveur.</p>
+        <div class="meta"><span>◷ &nbsp;<strong>90–120 min</strong></span><span>◎ &nbsp;Intermédiaire</span><span>▤ &nbsp;<strong>Quiz · 5 questions</strong></span></div>
+      </header>
+      <aside class="callout" role="note"><strong>Laboratoire local uniquement.</strong> L'application écoute sur <code>127.0.0.1:8082</code> et la page de test sur <code>127.0.0.1:8083</code>. Aucun fichier système ni nom d'hôte n'est à modifier.</aside>
+      <section class="learn-card" id="objectifs"><h2>Ce que vous allez apprendre</h2><ul>
+        <li>Distinguer authentification, autorisation et protection CSRF.</li><li>Examiner <code>HttpOnly</code>, <code>SameSite</code> et <code>Secure</code>.</li>
+        <li>Comprendre les origines et les sites.</li><li>Valider un token côté serveur.</li>
+      </ul></section>
+      <article>
+        <section id="concept"><h2>Pourquoi une session ne suffit pas</h2>
+          <p>Le navigateur joint automatiquement les cookies correspondant à la cible. <code>HttpOnly</code> empêche JavaScript de lire directement le cookie ; il n'empêche pas son envoi. CORS ne bloque pas la soumission HTML classique d'un formulaire.</p>
+          <p>Dans ce labo, les ports <code>8082</code> et <code>8083</code> donnent deux origines différentes, mais restent sur le même site. Un cookie <code>SameSite=Lax</code> peut donc être envoyé avec le POST de démonstration. Cela permet d'observer pourquoi SameSite n'est pas à lui seul un contrôle CSRF complet.</p>
+        </section>
+        <section id="laboratoire"><h2>Créer l'application victime</h2>
+          <p>Le serveur complet est dans la <a href="./jour-11-csrf-sessions.md">source Markdown</a>. Il crée une session fictive, place un token dans le formulaire et omet volontairement sa vérification lors de la modification du profil.</p>
+          <pre><code>mkdir -p ~/web-pentest/jour-11
+cd ~/web-pentest/jour-11
+nano app.py
+python3 app.py</code></pre>
+          <p>Connectez-vous sur <code>http://127.0.0.1:8082/</code> avec <code>student / labpass</code>. Le cookie de labo est <code>HttpOnly; SameSite=Lax</code>. L'attribut <code>Secure</code> est absent uniquement parce que le serveur local utilise HTTP ; en production, HTTPS et des cookies Secure sont requis.</p>
+          <p>Créez aussi <code>attacker.html</code> selon la source Markdown, puis servez-le avec :</p>
+          <pre><code>python3 -m http.server 8083 --bind 127.0.0.1</code></pre>
+        </section>
+        <section id="tests"><h2>Déclencher le test manuellement</h2>
+          <p>Après vous être authentifié dans le même navigateur, ouvrez <code>http://127.0.0.1:8083/attacker.html</code> et cliquez sur le bouton. Le formulaire transmet uniquement l'adresse fictive <code>changed-by-lab@example.test</code> à l'application locale. Consultez ensuite <code>http://127.0.0.1:8082/profile</code>.</p>
+          <p>Dans Burp, comparez le POST légitime, qui contient <code>csrf_token</code>, avec le formulaire de test qui n'en contient pas. L'action aboutit dans la version vulnérable parce que le serveur accepte la session mais ne vérifie pas le token.</p>
+          <div class="challenge-box"><h3>Défi et indices</h3><ul>
+            <li>Repérez le cookie et les attributs de session.</li><li>Comparez les deux requêtes POST.</li>
+            <li><strong>Indice 1 :</strong> le cookie est-il envoyé automatiquement ?</li>
+            <li><strong>Indice 2 :</strong> le token est-il seulement affiché, ou aussi validé ?</li>
+            <li><strong>Indice 3 :</strong> refusez une requête sans token ou avec un token incorrect.</li>
+          </ul></div>
+        </section>
+        <section id="correction"><h2>Correction et vérifications</h2>
+          <p>La session stocke un token imprévisible associé à l'utilisateur. Avant toute modification, comparez le token reçu avec celui de la session :</p>
+          <pre><code>import hmac
+
+submitted = params.get("csrf_token", [""])[0]
+if not hmac.compare_digest(submitted, session["csrf"]):
+    return self.send_page(403, "Token CSRF invalide")</code></pre>
+          <p>Vérifiez aussi l'origine attendue en défense complémentaire, traitez explicitement les origines absentes et n'effectuez jamais de changement d'état en GET. Retestez le formulaire légitime, l'absence de token, un token erroné et l'absence de session.</p>
+          <p>Arrêtez les deux serveurs avec <code>Ctrl+C</code>.</p>
+        </section>
+        <section class="quiz-section" id="quiz" aria-labelledby="quiz-title"><div class="quiz-card">
+          <p class="quiz-kicker">Contrôle de connaissances</p><h2 id="quiz-title">Quiz — CSRF et sessions</h2><p class="quiz-lead">Vérifiez les notions de cette séance.</p>
+          <div class="quiz-facts"><span>▤ &nbsp;<strong>5</strong> questions</span><span>◷ &nbsp;<strong>5 min</strong></span><span>◎ &nbsp;<strong>70 %</strong> requis</span></div>
+          <div class="quiz-info" id="quiz-intro"><h3>INFORMATIONS</h3><ul><li>Une seule réponse correcte par question.</li><li>Les explications apparaissent à la fin.</li></ul></div>
+          <button class="primary-button" id="start-quiz" type="button">▶ &nbsp;Démarrer le quiz</button>
+          <div class="quiz-play" id="quiz-play" hidden><div class="quiz-progress-label"><span id="question-count"></span><span id="quiz-score" aria-live="polite"></span></div>
+            <div class="quiz-progress" role="progressbar" aria-label="Progression du quiz" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0"><span id="quiz-progress-fill"></span></div>
+            <h3 class="question" id="question-text" tabindex="-1"></h3><div class="answer-list" id="answer-list"></div>
+            <p class="feedback" id="feedback" aria-live="polite"></p><button class="primary-button" id="next-question" type="button" disabled>Question suivante</button>
+          </div><div class="quiz-result" id="quiz-result" aria-live="polite" hidden></div>
+        </div></section>
+        <section id="bilan"><h2>Bilan</h2><ul class="checklist">
+          <li>J'ai observé le cookie et le token du formulaire.</li><li>J'ai comparé origines et site.</li><li>J'ai vérifié le token côté serveur.</li><li>J'ai retesté les cas autorisés et refusés.</li>
+        </ul>
+          <p><strong>Prochaine séance :</strong> <a href="./jour-12-jwt-api.html">JWT et sécurité des API REST</a>.</p>
+          <p><a class="source-link" href="./jour-11-csrf-sessions.md">Source Markdown</a> · <a class="source-link" href="./jour-10-stored-dom-xss.html">← Leçon 10</a></p>
+        </section>
+      </article>
+      <footer>Documentation pédagogique · Web Pentest · Exercices sur des environnements autorisés uniquement.</footer>
+    </main>
+    <aside class="takeaway"><p class="side-label">À retenir</p><p>Une session authentifie un utilisateur ; elle ne prouve pas qu'une action a été initiée légitimement.</p><a href="#quiz">Aller au quiz ↓</a></aside>
+  </div>
+  <script type="application/json" id="quiz-data">
+  [
+    {"prompt":"Que signifie CSRF ?","answers":["Cross-Site Request Forgery","Cross Server Request Function","Client Session Firewall"],"correct":0,"explanation":"La requête est déclenchée dans le navigateur d'une personne authentifiée."},
+    {"prompt":"Quel attribut limite l'accès direct au cookie depuis JavaScript ?","answers":["HttpOnly","Path","SameSite"],"correct":0,"explanation":"HttpOnly réduit la lecture du cookie côté script, pas son envoi automatique."},
+    {"prompt":"Pourquoi SameSite=Lax ne bloque-t-il pas ce test local ?","answers":["Les deux origines sont sur le même site malgré leurs ports différents","Le cookie n'existe pas","Burp contourne le navigateur"],"correct":0,"explanation":"Le port différencie l'origine mais pas le site."},
+    {"prompt":"Où vérifier le token CSRF ?","answers":["Dans le navigateur uniquement","Dans le backend avant l'action sensible","Dans le CSS"],"correct":1,"explanation":"Le serveur doit valider un token associé à la session."},
+    {"prompt":"CORS bloque-t-il toutes les soumissions de formulaire inter-origine ?","answers":["Oui","Non"],"correct":1,"explanation":"CORS ne bloque pas à lui seul une soumission HTML classique."}
+  ]
+  </script>
+  <script src="./quiz.js"></script>
+</body>
+</html>

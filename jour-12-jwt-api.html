@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11131a">
+  <meta name="description" content="Étudier la validation JWT et les contrôles d'accès d'une API Express locale.">
+  <title>JWT et API REST — Web Pentest, Jour 12</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="reading-progress" aria-hidden="true"><span id="reading-progress-fill"></span></div>
+  <header class="topbar">
+    <a class="brand" href="./jour-11-csrf-sessions.html" aria-label="Retour à la leçon 11"><span class="brand-mark">WP</span><span>Web Pentest / Formation</span></a>
+    <span class="topbar-note">Parcours intermédiaire · Jour 12</span>
+  </header>
+  <div class="layout" id="top">
+    <nav class="toc" aria-label="Sommaire de la leçon"><p class="toc-title">Sur cette page</p><ul>
+      <li><a href="#objectifs">Objectifs</a></li><li><a href="#concept">Comprendre JWT</a></li>
+      <li><a href="#laboratoire">API locale</a></li><li><a href="#tests">Investigation</a></li>
+      <li><a href="#correction">Correction</a></li><li><a href="#quiz">Quiz · 5 questions</a></li><li><a href="#bilan">Bilan</a></li>
+    </ul></nav>
+    <main>
+      <div class="breadcrumbs">Formation <span>›</span> API REST <span>›</span> JSON Web Token</div>
+      <header>
+        <p class="eyebrow">API REST · Leçon 12</p><h1>JWT et validation des API</h1>
+        <p class="intro">Étudiez la différence entre décodage et vérification cryptographique, puis corrigez un middleware qui fait confiance aux claims d'un token non vérifié.</p>
+        <div class="meta"><span>◷ &nbsp;<strong>120 min</strong></span><span>◎ &nbsp;Intermédiaire</span><span>▤ &nbsp;<strong>Quiz · 5 questions</strong></span></div>
+      </header>
+      <aside class="callout" role="note"><strong>Laboratoire local uniquement.</strong> L'API écoute sur <code>127.0.0.1:3000</code>. Les comptes sont fictifs ; le secret est généré localement et ne doit pas être réutilisé.</aside>
+      <section class="learn-card" id="objectifs"><h2>Ce que vous allez apprendre</h2><ul>
+        <li>Lire Header, Payload et Signature.</li><li>Distinguer encodage et chiffrement.</li>
+        <li>Comprendre pourquoi <code>decode()</code> ne vérifie pas un token.</li><li>Corriger avec <code>verify()</code> et des contraintes explicites.</li>
+      </ul></section>
+      <article>
+        <section id="concept"><h2>Header, Payload, Signature</h2>
+          <p>Un JWT signé se compose de trois parties séparées par des points. Le header et le payload sont encodés en Base64URL, pas chiffrés. N'y placez donc aucun secret. La signature détecte les modifications seulement si le serveur la vérifie avec la clé et la politique attendues.</p>
+          <div class="table-wrap"><table><thead><tr><th>Fonction</th><th>Effet</th></tr></thead><tbody><tr><td><code>jwt.decode()</code></td><td>Lit les claims ; ne prouve pas leur authenticité.</td></tr><tr><td><code>jwt.verify()</code></td><td>Vérifie la signature et les options configurées.</td></tr></tbody></table></div>
+        </section>
+        <section id="laboratoire"><h2>Créer l'API vulnérable</h2>
+          <p>Le code complet est dans la <a href="./jour-12-jwt-api.md">source Markdown</a>. Le laboratoire signe des tokens avec une clé aléatoire, mais le middleware vulnérable utilise <code>jwt.decode()</code>.</p>
+          <pre><code>mkdir -p ~/web-pentest/jour-12
+cd ~/web-pentest/jour-12
+npm init -y
+npm install express jsonwebtoken
+export JWT_SECRET="$(openssl rand -hex 32)"
+node server.js</code></pre>
+          <p>Connectez-vous avec <code>student / student123</code>, puis testez les endpoints de l'API sur localhost. Le compte admin est également fictif.</p>
+        </section>
+        <section id="tests"><h2>Examiner les réponses</h2>
+          <pre><code>curl -i http://127.0.0.1:3000/health
+curl -i -X POST http://127.0.0.1:3000/login \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"student","password":"student123"}'</code></pre>
+          <p>Comparez <code>/api/me</code> et <code>/api/admin</code> avec un token de laboratoire. Pour démontrer le défaut, modifiez seulement le claim fictif <code>role</code> dans une copie du token, gardez trois segments puis appelez uniquement l'endpoint de cette API locale. Le serveur vulnérable accepte le payload car il le décode sans vérifier sa signature. Ne testez jamais cette technique contre un service réel.</p>
+          <div class="challenge-box"><h3>Défi et indices</h3><ul>
+            <li>Relevez les trois parties du JWT et les claims.</li><li>Comparez les réponses HTTP 200, 401 et 403.</li>
+            <li><strong>Indice 1 :</strong> Base64URL n'est pas un chiffrement.</li><li><strong>Indice 2 :</strong> cherchez l'appel utilisé dans le middleware.</li>
+            <li><strong>Indice 3 :</strong> imposer l'algorithme, l'émetteur et l'audience.</li>
+          </ul></div>
+        </section>
+        <section id="correction"><h2>Correction</h2>
+          <p>Vérifiez la signature et les contraintes avant de placer les claims sur la requête :</p>
+          <pre><code>try {
+  const payload = jwt.verify(token, secret, {
+    algorithms: ["HS256"],
+    issuer: "shopmaster.local",
+    audience: "shopmaster-api",
+  });
+  if (typeof payload.sub !== "string" ||
+      !["user", "admin"].includes(payload.role)) {
+    return res.status(401).json({ error: "Claims invalides" });
+  }
+  req.auth = payload;
+} catch (error) {
+  if (error instanceof jwt.JsonWebTokenError) {
+    return res.status(401).json({ error: "Token invalide" });
+  }
+  return next(error);
+}
+req.auth = payload;</code></pre>
+          <p>Après correction, le token falsifié doit recevoir <code>401</code>. Un token utilisateur valide peut accéder à <code>/api/me</code>, mais reçoit <code>403</code> sur l'endpoint admin. Vérifiez aussi l'expiration et les permissions métier ; la signature seule n'autorise pas chaque action.</p>
+          <p>Arrêtez le serveur avec <code>Ctrl+C</code>.</p>
+        </section>
+        <section class="quiz-section" id="quiz" aria-labelledby="quiz-title"><div class="quiz-card">
+          <p class="quiz-kicker">Contrôle de connaissances</p><h2 id="quiz-title">Quiz — JWT et API REST</h2><p class="quiz-lead">Vérifiez les notions de cette séance.</p>
+          <div class="quiz-facts"><span>▤ &nbsp;<strong>5</strong> questions</span><span>◷ &nbsp;<strong>5 min</strong></span><span>◎ &nbsp;<strong>70 %</strong> requis</span></div>
+          <div class="quiz-info" id="quiz-intro"><h3>INFORMATIONS</h3><ul><li>Une seule réponse correcte par question.</li><li>Les explications apparaissent à la fin.</li></ul></div>
+          <button class="primary-button" id="start-quiz" type="button">▶ &nbsp;Démarrer le quiz</button>
+          <div class="quiz-play" id="quiz-play" hidden><div class="quiz-progress-label"><span id="question-count"></span><span id="quiz-score" aria-live="polite"></span></div>
+            <div class="quiz-progress" role="progressbar" aria-label="Progression du quiz" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0"><span id="quiz-progress-fill"></span></div>
+            <h3 class="question" id="question-text" tabindex="-1"></h3><div class="answer-list" id="answer-list"></div>
+            <p class="feedback" id="feedback" aria-live="polite"></p><button class="primary-button" id="next-question" type="button" disabled>Question suivante</button>
+          </div><div class="quiz-result" id="quiz-result" aria-live="polite" hidden></div>
+        </div></section>
+        <section id="bilan"><h2>Bilan</h2><ul class="checklist">
+          <li>J'ai récupéré un token de laboratoire.</li><li>J'ai distingué les claims de leur signature.</li><li>J'ai remplacé le décodage par une vérification.</li><li>J'ai retesté le token falsifié et le token légitime.</li>
+        </ul>
+          <p><strong>Prochaine séance :</strong> <a href="./jour-13-bola-api.html">BOLA/IDOR dans une API REST</a>.</p>
+          <p><a class="source-link" href="./jour-12-jwt-api.md">Source Markdown</a> · <a class="source-link" href="./jour-11-csrf-sessions.html">← Leçon 11</a></p>
+        </section>
+      </article>
+      <footer>Documentation pédagogique · Web Pentest · Exercices sur des environnements autorisés uniquement.</footer>
+    </main>
+    <aside class="takeaway"><p class="side-label">À retenir</p><p>Un claim n'est digne de confiance qu'après vérification cryptographique et validation de son contexte.</p><a href="#quiz">Aller au quiz ↓</a></aside>
+  </div>
+  <script type="application/json" id="quiz-data">
+  [
+    {"prompt":"Combien de parties possède un JWT signé classique ?","answers":["Deux","Trois","Quatre"],"correct":1,"explanation":"Header, payload et signature sont séparés par des points."},
+    {"prompt":"Quelle fonction vérifie la signature dans jsonwebtoken ?","answers":["decode","parse","verify"],"correct":2,"explanation":"decode lit les claims mais ne vérifie pas la signature."},
+    {"prompt":"Le payload d'un JWT signé est-il automatiquement chiffré ?","answers":["Oui","Non"],"correct":1,"explanation":"Base64URL est un encodage, pas un chiffrement."},
+    {"prompt":"Que signifie HTTP 403 ?","answers":["Serveur indisponible","Accès refusé","Token absent"],"correct":1,"explanation":"La requête est refusée par la politique d'accès."},
+    {"prompt":"Pourquoi limiter les algorithmes acceptés ?","answers":["Pour réduire le payload","Pour imposer la politique cryptographique prévue","Pour cacher les claims"],"correct":1,"explanation":"Le serveur doit choisir explicitement les algorithmes attendus."}
+  ]
+  </script>
+  <script src="./quiz.js"></script>
+</body>
+</html>

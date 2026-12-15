@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11131a">
+  <meta name="description" content="Identifier et corriger une SQL Injection dans une API Node.js locale.">
+  <title>SQL Injection Node.js — Web Pentest, Jour 14</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="reading-progress" aria-hidden="true"><span id="reading-progress-fill"></span></div>
+  <header class="topbar">
+    <a class="brand" href="./jour-13-bola-api.html" aria-label="Retour à la leçon 13"><span class="brand-mark">WP</span><span>Web Pentest / Formation</span></a>
+    <span class="topbar-note">Parcours intermédiaire · Jour 14</span>
+  </header>
+  <div class="layout" id="top">
+    <nav class="toc" aria-label="Sommaire de la leçon"><p class="toc-title">Sur cette page</p><ul>
+      <li><a href="#objectifs">Objectifs</a></li><li><a href="#concept">Requêtes SQL</a></li>
+      <li><a href="#laboratoire">SecureShop local</a></li><li><a href="#tests">Investigation</a></li>
+      <li><a href="#correction">Correction</a></li><li><a href="#quiz">Quiz · 5 questions</a></li><li><a href="#bilan">Bilan</a></li>
+    </ul></nav>
+    <main>
+      <div class="breadcrumbs">Formation <span>›</span> API REST <span>›</span> Injection SQL</div>
+      <header>
+        <p class="eyebrow">API REST · Leçon 14</p><h1>SQL Injection dans Node.js</h1>
+        <p class="intro">Comparez une requête vulnérable à une requête paramétrée dans une API de laboratoire, puis retestez l'authentification.</p>
+        <div class="meta"><span>◷ &nbsp;<strong>90–120 min</strong></span><span>◎ &nbsp;Intermédiaire à avancé</span><span>▤ &nbsp;<strong>Quiz · 5 questions</strong></span></div>
+      </header>
+      <aside class="callout" role="note"><strong>Laboratoire local uniquement.</strong> SecureShop écoute sur <code>127.0.0.1:3000</code>. La base en mémoire contient seulement deux comptes fictifs.</aside>
+      <section class="learn-card" id="objectifs"><h2>Ce que vous allez apprendre</h2><ul>
+        <li>Repérer la concaténation de données dans SQL.</li><li>Établir la baseline avec des identifiants fictifs.</li>
+        <li>Comprendre une condition booléenne.</li><li>Corriger avec des paramètres liés.</li>
+      </ul></section>
+      <article>
+        <section id="concept"><h2>Données et instructions SQL</h2>
+          <p>La concaténation peut faire interpréter une entrée comme une partie de la requête SQL. Le problème vient de la construction dynamique, pas du moteur SQLite lui-même.</p>
+          <pre><code>const query = `SELECT id, username FROM users
+  WHERE username = '${username}' AND password = '${password}'`;</code></pre>
+          <p>Une erreur SQL n'est qu'un indice : comparez le comportement de la route et l'impact réel dans un environnement autorisé.</p>
+        </section>
+        <section id="laboratoire"><h2>Créer SecureShop</h2>
+          <p>Le serveur complet est dans la <a href="./jour-14-sqli-node.md">source Markdown</a>. Il utilise Express et SQL.js, une base SQLite en mémoire, et une authentification volontairement vulnérable.</p>
+          <pre><code>mkdir -p ~/web-pentest/jour-14
+cd ~/web-pentest/jour-14
+npm init -y
+npm install express sql.js
+node server.js</code></pre>
+          <p>Le port <code>3000</code> est partagé avec d'autres leçons : arrêtez tout autre serveur local qui l'utilise.</p>
+        </section>
+        <section id="tests"><h2>Établir la baseline et tester</h2>
+          <pre><code>curl -i -X POST http://127.0.0.1:3000/login \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"student","password":"student123"}'
+curl -i -X POST http://127.0.0.1:3000/login \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"student","password":"incorrect"}'</code></pre>
+          <p>Dans Burp Repeater, modifiez uniquement les valeurs envoyées à cette API. La preuve de laboratoire utilise une condition logique dans le champ fictif de connexion ; n'envoyez-la qu'à <code>127.0.0.1:3000</code>.</p>
+          <div class="challenge-box"><h3>Défi et indices</h3><ul>
+            <li>Comparez le succès normal, l'échec normal et une entrée SQL spéciale.</li>
+            <li><strong>Indice 1 :</strong> une apostrophe délimite une chaîne SQL.</li>
+            <li><strong>Indice 2 :</strong> `OR` peut modifier la logique d'une condition.</li>
+            <li><strong>Indice 3 :</strong> séparez les valeurs du texte SQL avec des placeholders.</li>
+          </ul></div>
+        </section>
+        <section id="correction"><h2>Correction et vérifications</h2>
+          <p>Pour la preuve de laboratoire uniquement, après le défi, cette requête cible uniquement SecureShop sur localhost :</p>
+          <pre><code>curl -i -X POST http://127.0.0.1:3000/login \
+  -H 'Content-Type: application/json' \
+  --data-binary @- &lt;&lt;'JSON'
+{"username":"' OR '1'='1' -- ","password":"x"}
+JSON</code></pre>
+          <p>Dans la version vulnérable, la condition peut sélectionner un compte fictif. Ne l'envoyez à aucun autre service.</p>
+          <p>Avec SQL.js, liez les deux paramètres à une requête fixe :</p>
+          <pre><code>const statement = db.prepare(
+  "SELECT id, username, role FROM users WHERE username = ? AND password = ?"
+);
+statement.bind([username, password]);
+const user = statement.step() ? statement.getAsObject() : null;
+statement.free();</code></pre>
+          <p>Après correction, les comptes légitimes continuent de fonctionner et les entrées ne changent plus la structure SQL. Avec PostgreSQL et `pg`, utilisez `$1`, `$2` ; les colonnes de tri dynamiques doivent venir d'une liste blanche.</p>
+          <p>En production, hachez les mots de passe, appliquez le moindre privilège SQL, renvoyez des erreurs génériques et journalisez de façon protégée. Arrêtez le serveur avec <code>Ctrl+C</code>.</p>
+        </section>
+        <section class="quiz-section" id="quiz" aria-labelledby="quiz-title"><div class="quiz-card">
+          <p class="quiz-kicker">Contrôle de connaissances</p><h2 id="quiz-title">Quiz — SQL Injection Node.js</h2><p class="quiz-lead">Vérifiez les notions de cette séance.</p>
+          <div class="quiz-facts"><span>▤ &nbsp;<strong>5</strong> questions</span><span>◷ &nbsp;<strong>5 min</strong></span><span>◎ &nbsp;<strong>70 %</strong> requis</span></div>
+          <div class="quiz-info" id="quiz-intro"><h3>INFORMATIONS</h3><ul><li>Une seule réponse correcte par question.</li><li>Les explications apparaissent à la fin.</li></ul></div>
+          <button class="primary-button" id="start-quiz" type="button">▶ &nbsp;Démarrer le quiz</button>
+          <div class="quiz-play" id="quiz-play" hidden><div class="quiz-progress-label"><span id="question-count"></span><span id="quiz-score" aria-live="polite"></span></div>
+            <div class="quiz-progress" role="progressbar" aria-label="Progression du quiz" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0"><span id="quiz-progress-fill"></span></div>
+            <h3 class="question" id="question-text" tabindex="-1"></h3><div class="answer-list" id="answer-list"></div>
+            <p class="feedback" id="feedback" aria-live="polite"></p><button class="primary-button" id="next-question" type="button" disabled>Question suivante</button>
+          </div><div class="quiz-result" id="quiz-result" aria-live="polite" hidden></div>
+        </div></section>
+        <section id="bilan"><h2>Bilan</h2><ul class="checklist">
+          <li>J'ai établi la baseline de l'API.</li><li>J'ai identifié la concaténation vulnérable.</li><li>J'ai remplacé la requête par des paramètres.</li><li>J'ai retesté les identifiants légitimes et invalides.</li>
+        </ul>
+          <p><strong>Prochaine séance :</strong> <a href="./jour-15-stored-xss-node.html">Stored XSS en Node.js</a>.</p>
+          <p><a class="source-link" href="./jour-14-sqli-node.md">Source Markdown</a> · <a class="source-link" href="./jour-13-bola-api.html">← Leçon 13</a></p>
+        </section>
+      </article>
+      <footer>Documentation pédagogique · Web Pentest · Exercices sur des environnements autorisés uniquement.</footer>
+    </main>
+    <aside class="takeaway"><p class="side-label">À retenir</p><p>Une requête paramétrée sépare les valeurs utilisateur de la structure SQL.</p><a href="#quiz">Aller au quiz ↓</a></aside>
+  </div>
+  <script type="application/json" id="quiz-data">
+  [
+    {"prompt":"Quelle est la cause principale d'une SQLi ?","answers":["Une mauvaise configuration DNS","La concaténation dangereuse de données dans SQL","Une feuille CSS"],"correct":1,"explanation":"L'entrée peut être interprétée comme du code SQL."},
+    {"prompt":"Quel opérateur permet à une condition d'être vraie si l'une des deux l'est ?","answers":["AND","OR","ORDER BY"],"correct":1,"explanation":"OR combine des conditions avec une logique inclusive."},
+    {"prompt":"Quelle méthode protège les valeurs d'une requête PostgreSQL avec pg ?","answers":["eval","Concaténation","Paramètres $1, $2"],"correct":2,"explanation":"Les paramètres liés gardent valeurs et SQL séparés."},
+    {"prompt":"Une erreur SQL suffit-elle à prouver une SQLi exploitable ?","answers":["Oui, toujours","Non, il faut vérifier le comportement et l'impact"],"correct":1,"explanation":"Une erreur est un indice, pas une preuve d'exploitation."},
+    {"prompt":"Comment stocker les mots de passe en production ?","answers":["Texte brut","Base64","Hachage dédié comme Argon2id ou bcrypt"],"correct":2,"explanation":"Utilisez un algorithme de hachage conçu pour les mots de passe."}
+  ]
+  </script>
+  <script src="./quiz.js"></script>
+</body>
+</html>
