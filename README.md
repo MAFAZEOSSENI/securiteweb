@@ -31,3 +31,4 @@ Ouvrez `index.html` dans un navigateur. Les pages utilisent les ressources stati
 ## Cadre de sécurité
 
 Les exemples vulnérables sont destinés uniquement à des laboratoires locaux et à des systèmes pour lesquels vous avez une autorisation explicite. Les serveurs de démonstration sont liés à `127.0.0.1` ; ne les exposez pas à un réseau. Les identifiants, tokens et données de démonstration ne doivent jamais être réutilisés.
+# securiteweb
