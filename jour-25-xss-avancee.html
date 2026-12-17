@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="./navigation.js" defer></script>
+  <meta name="theme-color" content="#11131a">
+  <meta name="description" content="Approfondir la prévention XSS par le rendu DOM sûr, l'encodage contextuel et la défense en profondeur.">
+  <title>XSS avancée — Web Pentest, Jour 25</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="reading-progress" aria-hidden="true"><span id="reading-progress-fill"></span></div>
+  <header class="topbar"><a class="brand" href="./jour-24-ssrf.html" aria-label="Retour à la leçon 24"><span class="brand-mark">WP</span><span>Web Pentest / Formation</span></a><span class="topbar-note">Parcours avancé · Jour 25</span></header>
+  <div class="layout" id="top">
+    <nav class="toc" aria-label="Sommaire de la leçon"><p class="toc-title">Sur cette page</p><ul><li><a href="#objectifs">Objectifs</a></li><li><a href="#concept">Contextes de rendu</a></li><li><a href="#laboratoire">Revue DOM locale</a></li><li><a href="#correction">CSP et cookies</a></li><li><a href="#quiz">Quiz · 5 questions</a></li><li><a href="#bilan">Bilan</a></li></ul></nav>
+    <main>
+      <div class="breadcrumbs">Formation <span>›</span> Navigateur <span>›</span> XSS avancée</div>
+      <header><p class="eyebrow">Sécurité navigateur · Leçon 25</p><h1>XSS avancée et défense du navigateur</h1><p class="intro">Approfondissez les contextes HTML, attribut et URL, puis construisez une défense en profondeur sans confondre CSP, cookies et rendu sûr.</p><div class="meta"><span>◷ &nbsp;<strong>90–120 min</strong></span><span>◎ &nbsp;Intermédiaire à avancé</span><span>▤ &nbsp;<strong>Quiz · 5 questions</strong></span></div></header>
+      <aside class="callout" role="note"><strong>Laboratoire local uniquement.</strong> Utilisez des entrées synthétiques dans la page de démonstration. N'essayez pas de récupérer des cookies ou de contacter un autre hôte.</aside>
+      <section class="learn-card" id="objectifs"><h2>Ce que vous allez apprendre</h2><ul><li>Relier chaque source à son contexte de sortie.</li><li>Construire le DOM avec des API sûres.</li><li>Valider les URLs et assainir le HTML si nécessaire.</li><li>Comprendre les limites de CSP et `HttpOnly`.</li></ul></section>
+      <article>
+        <section id="concept"><h2>Le contexte détermine la protection</h2><p>Une donnée sûre dans un texte HTML n'est pas automatiquement sûre dans un attribut, une URL ou du JavaScript. Préférez des API DOM typées et évitez d'assembler du code à partir d'une entrée non fiable.</p><p>Si la fonctionnalité exige du HTML riche, utilisez un assainisseur maintenu et configurez précisément ses éléments et attributs autorisés.</p></section>
+        <section id="laboratoire"><h2>Revoir les sources et sinks</h2><ol><li>Listez les données issues de l'URL, du stockage et des formulaires.</li><li>Recherchez leurs utilisations dans les sinks DOM.</li><li>Vérifiez les valeurs insérées dans les attributs ou les liens.</li><li>Retestez chaque contexte avec des valeurs locales inoffensives.</li></ol><pre><code>const link = document.createElement("a");
+link.href = validatedUrl;
+link.textContent = label;
+container.append(link);</code></pre><p>`validatedUrl` doit avoir été validée selon une politique de schéma et de destination permise. Les étapes sont décrites dans la <a href="./jour-25-xss-avancee.md">source Markdown</a>.</p></section>
+        <section id="correction"><h2>Défense en profondeur</h2><p>Une politique CSP restrictive réduit certains impacts, mais ne rend pas un sink dangereux sûr. `HttpOnly` limite la lecture directe d'un cookie par JavaScript ; il ne prévient ni l'exécution XSS ni les actions que le navigateur peut réaliser.</p><pre><code>Content-Security-Policy: default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'</code></pre><p>Adaptez la politique aux ressources réellement nécessaires et vérifiez son application avec les outils du navigateur.</p></section>
+        <section class="quiz-section" id="quiz" aria-labelledby="quiz-title"><div class="quiz-card"><p class="quiz-kicker">Contrôle de connaissances</p><h2 id="quiz-title">Quiz — XSS avancée</h2><p class="quiz-lead">Vérifiez les notions de cette séance.</p><div class="quiz-facts"><span>▤ &nbsp;<strong>5</strong> questions</span><span>◷ &nbsp;<strong>5 min</strong></span><span>◎ &nbsp;<strong>70 %</strong> requis</span></div><div class="quiz-info" id="quiz-intro"><h3>INFORMATIONS</h3><ul><li>Une seule réponse correcte par question.</li><li>Les explications apparaissent à la fin.</li></ul></div><button class="primary-button" id="start-quiz" type="button">▶ &nbsp;Démarrer le quiz</button><div class="quiz-play" id="quiz-play" hidden><div class="quiz-progress-label"><span id="question-count"></span><span id="quiz-score" aria-live="polite"></span></div><div class="quiz-progress" role="progressbar" aria-label="Progression du quiz" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0"><span id="quiz-progress-fill"></span></div><h3 class="question" id="question-text" tabindex="-1"></h3><div class="answer-list" id="answer-list"></div><p class="feedback" id="feedback" aria-live="polite"></p><button class="primary-button" id="next-question" type="button" disabled>Question suivante</button></div><div class="quiz-result" id="quiz-result" aria-live="polite" hidden></div></div></section>
+        <section id="bilan"><h2>Bilan</h2><ul class="checklist"><li>J'ai analysé les contextes de sortie.</li><li>J'ai préféré un rendu DOM textuel.</li><li>J'ai compris les rôles distincts de CSP et `HttpOnly`.</li></ul><p><a class="source-link" href="./jour-25-xss-avancee.md">Source Markdown</a></p></section>
+      </article>
+      <footer>Documentation pédagogique · Web Pentest · Exercices sur des environnements autorisés uniquement.</footer>
+    </main>
+    <aside class="takeaway"><p class="side-label">À retenir</p><p>Un rendu sûr est la défense principale ; les autres mesures limitent les impacts.</p><a href="#quiz">Aller au quiz ↓</a></aside>
+  </div>
+  <script type="application/json" id="quiz-data">[
+    {"prompt":"Pourquoi valider une valeur URL avant de l'utiliser dans href ?","answers":["Pour limiter les schémas et destinations autorisés","Pour encoder le cookie"],"correct":0,"explanation":"Une URL nécessite un contrôle dédié de sa destination."},
+    {"prompt":"Quel attribut de rendu convient au texte ?","answers":["textContent","innerHTML"],"correct":0,"explanation":"textContent affiche une chaîne sans la traiter comme HTML."},
+    {"prompt":"CSP remplace-t-elle un sink sûr ?","answers":["Oui","Non"],"correct":1,"explanation":"CSP est une défense complémentaire."},
+    {"prompt":"Que limite HttpOnly ?","answers":["La lecture directe du cookie par JavaScript","Toutes les actions XSS"],"correct":0,"explanation":"HttpOnly ne supprime pas l'exécution XSS."},
+    {"prompt":"Quand utiliser un assainisseur HTML ?","answers":["Quand du HTML utilisateur est requis","Pour remplacer tout contrôle d'accès"],"correct":0,"explanation":"Un assainisseur strict est utile uniquement si le HTML est nécessaire."}
+  ]</script>
+  <script src="./quiz.js"></script>
+</body>
+</html>

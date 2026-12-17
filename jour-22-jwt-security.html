@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="./navigation.js" defer></script>
+  <meta name="theme-color" content="#11131a">
+  <meta name="description" content="Renforcer la validation des JWT, claims et permissions d'une API de laboratoire.">
+  <title>JWT Security — Web Pentest, Jour 22</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="reading-progress" aria-hidden="true"><span id="reading-progress-fill"></span></div>
+  <header class="topbar"><a class="brand" href="./jour-21-idor-postgresql.html" aria-label="Retour à la leçon 21"><span class="brand-mark">WP</span><span>Web Pentest / Formation</span></a><span class="topbar-note">Parcours avancé · Jour 22</span></header>
+  <div class="layout" id="top">
+    <nav class="toc" aria-label="Sommaire de la leçon"><p class="toc-title">Sur cette page</p><ul><li><a href="#objectifs">Objectifs</a></li><li><a href="#concept">Signature et claims</a></li><li><a href="#laboratoire">Revue locale</a></li><li><a href="#correction">Validation stricte</a></li><li><a href="#quiz">Quiz · 5 questions</a></li><li><a href="#bilan">Bilan</a></li></ul></nav>
+    <main>
+      <div class="breadcrumbs">Formation <span>›</span> API <span>›</span> JWT Security</div>
+      <header><p class="eyebrow">Authentification · Leçon 22</p><h1>JWT Security et permissions</h1><p class="intro">Vérifiez les paramètres de confiance d'un token et appliquez les contrôles de permissions après son authentification.</p><div class="meta"><span>◷ &nbsp;<strong>90–120 min</strong></span><span>◎ &nbsp;Intermédiaire à avancé</span><span>▤ &nbsp;<strong>Quiz · 5 questions</strong></span></div></header>
+      <aside class="callout" role="note"><strong>Laboratoire local uniquement.</strong> N'utilisez que des tokens éphémères et des clés de démonstration. Ne partagez jamais de secrets.</aside>
+      <section class="learn-card" id="objectifs"><h2>Ce que vous allez apprendre</h2><ul><li>Fixer l'algorithme et la clé de vérification attendus.</li><li>Valider émetteur, audience et expiration.</li><li>Distinguer token valide et droit d'accès.</li><li>Protéger les clés et les journaux.</li></ul></section>
+      <article>
+        <section id="concept"><h2>Signature valide ne signifie pas accès illimité</h2><p>Le serveur doit choisir lui-même l'algorithme et les clés de confiance, vérifier les claims nécessaires et refuser les tokens expirés ou destinés à une autre API.</p><p>Ensuite, il vérifie les permissions requises pour l'opération. Un rôle déclaré dans un token n'autorise pas une action si la politique de l'application ne l'accorde pas.</p></section>
+        <section id="laboratoire"><h2>Revoir les contrôles localement</h2><ol><li>Utilisez les utilisateurs et tokens fictifs de l'API locale.</li><li>Vérifiez la réponse à un token absent et à un token valide.</li><li>Testez dans le laboratoire un token expiré ou altéré et confirmez son rejet.</li><li>Vérifiez qu'un utilisateur authentifié sans le scope requis reçoit un refus.</li></ol><p>Ne tentez pas de modifier des tokens réels ni de contourner un contrôle tiers.</p></section>
+        <section id="correction"><h2>Établir la politique de vérification</h2><pre><code>const claims = jwt.verify(token, publicKey, {
+  algorithms: ["RS256"],
+  issuer: "https://issuer.lab.invalid",
+  audience: "sellmaster-api-lab",
+});
+
+if (claims.scope !== "orders:read") {
+  return res.sendStatus(403);
+}</code></pre><p>Stockez la clé privée dans un gestionnaire de secrets, hors du code source. Le détail des tests `401` et `403` est dans la <a href="./jour-22-jwt-security.md">source Markdown</a>.</p></section>
+        <section class="quiz-section" id="quiz" aria-labelledby="quiz-title"><div class="quiz-card"><p class="quiz-kicker">Contrôle de connaissances</p><h2 id="quiz-title">Quiz — JWT Security</h2><p class="quiz-lead">Vérifiez les notions de cette séance.</p><div class="quiz-facts"><span>▤ &nbsp;<strong>5</strong> questions</span><span>◷ &nbsp;<strong>5 min</strong></span><span>◎ &nbsp;<strong>70 %</strong> requis</span></div><div class="quiz-info" id="quiz-intro"><h3>INFORMATIONS</h3><ul><li>Une seule réponse correcte par question.</li><li>Les explications apparaissent à la fin.</li></ul></div><button class="primary-button" id="start-quiz" type="button">▶ &nbsp;Démarrer le quiz</button><div class="quiz-play" id="quiz-play" hidden><div class="quiz-progress-label"><span id="question-count"></span><span id="quiz-score" aria-live="polite"></span></div><div class="quiz-progress" role="progressbar" aria-label="Progression du quiz" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0"><span id="quiz-progress-fill"></span></div><h3 class="question" id="question-text" tabindex="-1"></h3><div class="answer-list" id="answer-list"></div><p class="feedback" id="feedback" aria-live="polite"></p><button class="primary-button" id="next-question" type="button" disabled>Question suivante</button></div><div class="quiz-result" id="quiz-result" aria-live="polite" hidden></div></div></section>
+        <section id="bilan"><h2>Bilan</h2><ul class="checklist"><li>J'ai fixé une liste d'algorithmes attendus.</li><li>J'ai validé les claims du token.</li><li>J'ai séparé authentification et permissions.</li></ul><p><a class="source-link" href="./jour-22-jwt-security.md">Source Markdown</a></p></section>
+      </article>
+      <footer>Documentation pédagogique · Web Pentest · Exercices sur des environnements autorisés uniquement.</footer>
+    </main>
+    <aside class="takeaway"><p class="side-label">À retenir</p><p>Validez cryptographiquement le token, puis vérifiez les permissions de l'action.</p><a href="#quiz">Aller au quiz ↓</a></aside>
+  </div>
+  <script type="application/json" id="quiz-data">[
+    {"prompt":"Qui détermine les algorithmes acceptés ?","answers":["Le serveur selon sa configuration","Le token sans restriction"],"correct":0,"explanation":"Le serveur fixe les paramètres de confiance."},
+    {"prompt":"Que permet de vérifier l'audience ?","answers":["Le destinataire prévu du token","Le mot de passe utilisateur"],"correct":0,"explanation":"L'audience indique l'application ciblée."},
+    {"prompt":"Quel statut convient à un token invalide ?","answers":["401","200"],"correct":0,"explanation":"Une authentification invalide doit être refusée."},
+    {"prompt":"Un token authentifié autorise-t-il toute action ?","answers":["Oui","Non"],"correct":1,"explanation":"Les permissions doivent être contrôlées séparément."},
+    {"prompt":"Où conserver la clé privée ?","answers":["Dans le dépôt public","Dans un gestionnaire de secrets"],"correct":1,"explanation":"Une clé privée ne doit pas être publiée ni journalisée."}
+  ]</script>
+  <script src="./quiz.js"></script>
+</body>
+</html>

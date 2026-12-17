@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="./navigation.js" defer></script>
+  <meta name="theme-color" content="#11131a">
+  <meta name="description" content="Comprendre la validation des JWT et protéger une API REST de démonstration.">
+  <title>JWT et sécurité des API — Web Pentest, Jour 18</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="reading-progress" aria-hidden="true"><span id="reading-progress-fill"></span></div>
+  <header class="topbar"><a class="brand" href="./jour-17-idor-control-access.html" aria-label="Retour à la leçon 17"><span class="brand-mark">WP</span><span>Web Pentest / Formation</span></a><span class="topbar-note">Parcours avancé · Jour 18</span></header>
+  <div class="layout" id="top">
+    <nav class="toc" aria-label="Sommaire de la leçon"><p class="toc-title">Sur cette page</p><ul><li><a href="#objectifs">Objectifs</a></li><li><a href="#concept">Comprendre JWT</a></li><li><a href="#laboratoire">Analyse locale</a></li><li><a href="#correction">Vérification serveur</a></li><li><a href="#quiz">Quiz · 5 questions</a></li><li><a href="#bilan">Bilan</a></li></ul></nav>
+    <main>
+      <div class="breadcrumbs">Formation <span>›</span> API <span>›</span> JWT</div>
+      <header><p class="eyebrow">API · Leçon 18</p><h1>JWT et authentification des API</h1><p class="intro">Apprenez à lire la structure d'un JSON Web Token, à distinguer décodage et vérification, puis à protéger une route locale.</p><div class="meta"><span>◷ &nbsp;<strong>90–120 min</strong></span><span>◎ &nbsp;Intermédiaire à avancé</span><span>▤ &nbsp;<strong>Quiz · 5 questions</strong></span></div></header>
+      <aside class="callout" role="note"><strong>Laboratoire local uniquement.</strong> Utilisez des tokens et des clés de démonstration qui ne seront jamais réutilisés.</aside>
+      <section class="learn-card" id="objectifs"><h2>Ce que vous allez apprendre</h2><ul><li>Identifier Header, Payload et Signature.</li><li>Comprendre qu'un JWT signé n'est pas chiffré.</li><li>Vérifier signature et claims.</li><li>Distinguer authentification et autorisation.</li></ul></section>
+      <article>
+        <section id="concept"><h2>Décoder n'est pas vérifier</h2><p>Le payload d'un JWT peut généralement être lu après décodage Base64URL. Cette lecture ne prouve ni l'identité ni l'intégrité des données. Seule une vérification cryptographique avec les paramètres de confiance du serveur peut valider la signature.</p><p>Ne placez aucun secret dans le payload et n'accordez pas un rôle parce qu'un champ de token le revendique.</p></section>
+        <section id="laboratoire"><h2>Analyser un token local</h2><ol><li>Connectez-vous à l'API locale avec un compte fictif.</li><li>Observez le token émis, sans le copier dans un service tiers.</li><li>Décodez-le hors ligne et identifiez les claims.</li><li>Envoyez-le à une route de lecture, puis comparez avec une requête sans token et un token altéré.</li></ol><p>Le code de vérification complet est disponible dans la <a href="./jour-18-jwt-api-security.md">source Markdown</a>.</p></section>
+        <section id="correction"><h2>Valider côté serveur</h2><p>Fixez l'algorithme attendu, l'émetteur et l'audience côté serveur. Vérifiez aussi l'expiration puis appliquez le contrôle d'accès nécessaire à la ressource.</p><pre><code>jwt.verify(token, publicKey, {
+  algorithms: ["RS256"],
+  issuer: "https://issuer.lab.invalid",
+  audience: "web-pentest-lab",
+});</code></pre><p>Gardez les clés privées hors du dépôt et des journaux. Refusez les tokens altérés, expirés ou destinés à une autre application.</p></section>
+        <section class="quiz-section" id="quiz" aria-labelledby="quiz-title"><div class="quiz-card"><p class="quiz-kicker">Contrôle de connaissances</p><h2 id="quiz-title">Quiz — JWT et API</h2><p class="quiz-lead">Vérifiez les notions de cette séance.</p><div class="quiz-facts"><span>▤ &nbsp;<strong>5</strong> questions</span><span>◷ &nbsp;<strong>5 min</strong></span><span>◎ &nbsp;<strong>70 %</strong> requis</span></div><div class="quiz-info" id="quiz-intro"><h3>INFORMATIONS</h3><ul><li>Une seule réponse correcte par question.</li><li>Les explications apparaissent à la fin.</li></ul></div><button class="primary-button" id="start-quiz" type="button">▶ &nbsp;Démarrer le quiz</button><div class="quiz-play" id="quiz-play" hidden><div class="quiz-progress-label"><span id="question-count"></span><span id="quiz-score" aria-live="polite"></span></div><div class="quiz-progress" role="progressbar" aria-label="Progression du quiz" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0"><span id="quiz-progress-fill"></span></div><h3 class="question" id="question-text" tabindex="-1"></h3><div class="answer-list" id="answer-list"></div><p class="feedback" id="feedback" aria-live="polite"></p><button class="primary-button" id="next-question" type="button" disabled>Question suivante</button></div><div class="quiz-result" id="quiz-result" aria-live="polite" hidden></div></div></section>
+        <section id="bilan"><h2>Bilan</h2><ul class="checklist"><li>J'ai distingué décodage et vérification.</li><li>J'ai identifié les claims à vérifier.</li><li>J'ai compris que l'autorisation est un contrôle séparé.</li></ul><p><a class="source-link" href="./jour-18-jwt-api-security.md">Source Markdown</a></p></section>
+      </article>
+      <footer>Documentation pédagogique · Web Pentest · Exercices sur des environnements autorisés uniquement.</footer>
+    </main>
+    <aside class="takeaway"><p class="side-label">À retenir</p><p>Ne faites confiance à un JWT qu'après validation cryptographique et contrôle de ses claims.</p><a href="#quiz">Aller au quiz ↓</a></aside>
+  </div>
+  <script type="application/json" id="quiz-data">[
+    {"prompt":"Que contient le payload d'un JWT signé ?","answers":["Des données nécessairement chiffrées","Des données encodées, généralement lisibles"],"correct":1,"explanation":"La signature n'est pas un chiffrement."},
+    {"prompt":"Que prouve un décodage réussi ?","answers":["La signature est valide","Seulement que le contenu a pu être décodé"],"correct":1,"explanation":"Le décodage ne vérifie pas l'intégrité."},
+    {"prompt":"Qui choisit l'algorithme autorisé ?","answers":["Le serveur selon sa configuration","Le token sans contrôle"],"correct":0,"explanation":"Le serveur fixe sa politique de vérification."},
+    {"prompt":"Quelle claim doit être vérifiée pour limiter le destinataire ?","answers":["audience","couleur"],"correct":0,"explanation":"L'audience indique à quelle application le token est destiné."},
+    {"prompt":"Un JWT valide accorde-t-il automatiquement tous les droits ?","answers":["Oui","Non"],"correct":1,"explanation":"Les permissions doivent être contrôlées séparément."}
+  ]</script>
+  <script src="./quiz.js"></script>
+</body>
+</html>

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="./navigation.js" defer></script>
+  <meta name="theme-color" content="#11131a">
+  <meta name="description" content="Étudier CSRF et la sécurité des sessions dans des applications locales de démonstration.">
+  <title>CSRF et sessions — Web Pentest, Jour 16</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="reading-progress" aria-hidden="true"><span id="reading-progress-fill"></span></div>
+  <header class="topbar"><a class="brand" href="./jour-15-stored-xss-node.html" aria-label="Retour à la leçon 15"><span class="brand-mark">WP</span><span>Web Pentest / Formation</span></a><span class="topbar-note">Parcours avancé · Jour 16</span></header>
+  <div class="layout" id="top">
+    <nav class="toc" aria-label="Sommaire de la leçon"><p class="toc-title">Sur cette page</p><ul>
+      <li><a href="#objectifs">Objectifs</a></li><li><a href="#concept">Comprendre CSRF</a></li><li><a href="#laboratoire">Observation locale</a></li><li><a href="#correction">Protections</a></li><li><a href="#quiz">Quiz · 5 questions</a></li><li><a href="#bilan">Bilan</a></li>
+    </ul></nav>
+    <main>
+      <div class="breadcrumbs">Formation <span>›</span> Sessions <span>›</span> CSRF</div>
+      <header><p class="eyebrow">Sessions · Leçon 16</p><h1>CSRF et sécurité des sessions</h1>
+        <p class="intro">Comprenez pourquoi un navigateur joint ses cookies à certaines requêtes et comment protéger les actions sensibles contre les soumissions non voulues.</p>
+        <div class="meta"><span>◷ &nbsp;<strong>90–120 min</strong></span><span>◎ &nbsp;Intermédiaire à avancé</span><span>▤ &nbsp;<strong>Quiz · 5 questions</strong></span></div>
+      </header>
+      <aside class="callout" role="note"><strong>Laboratoire local uniquement.</strong> Utilisez deux applications sur <code>127.0.0.1</code> et des comptes fictifs. Ne testez aucune session réelle.</aside>
+      <section class="learn-card" id="objectifs"><h2>Ce que vous allez apprendre</h2><ul><li>Différencier origine et site.</li><li>Examiner `Origin` et les cookies de session.</li><li>Ajouter un token CSRF aux actions sensibles.</li><li>Comprendre les limites de `SameSite` et CORS.</li></ul></section>
+      <article>
+        <section id="concept"><h2>Comment fonctionne une CSRF ?</h2>
+          <p>Le navigateur peut joindre automatiquement le cookie d'une application à une requête. Si l'application accepte une action sensible sans vérifier son origine fonctionnelle, une page tierce peut tenter de la déclencher dans le contexte du navigateur.</p>
+          <p>Deux ports différents sur <code>127.0.0.1</code> sont des origines distinctes, mais le port n'entre pas dans la définition du site utilisée par <code>SameSite</code>. CORS contrôle la lecture de certaines réponses par JavaScript ; il ne constitue pas, à lui seul, une défense CSRF.</p>
+        </section>
+        <section id="laboratoire"><h2>Observer les sessions localement</h2>
+          <ol><li>Démarrez les deux applications fictives du laboratoire sur leurs ports locaux.</li><li>Connectez-vous avec un compte de test et relevez les attributs du cookie.</li><li>Comparez dans Burp une action légitime et une requête sans preuve CSRF.</li><li>Notez les en-têtes `Origin` et le résultat côté serveur.</li></ol>
+          <p>Ne transmettez aucun cookie réel et ne ciblez aucun service extérieur.</p>
+        </section>
+        <section id="correction"><h2>Protéger l'action sensible</h2>
+          <p>Associez un token aléatoire à la session, envoyez-le dans le formulaire ou un en-tête dédié, puis comparez-le côté serveur avant de modifier l'état. Le code de vérification et les tests attendus figurent dans la <a href="./jour-16-csrf-sessions.md">source Markdown</a>.</p>
+          <p>Configurez aussi les cookies avec <code>HttpOnly</code>, <code>Secure</code> en HTTPS et une politique <code>SameSite</code> adaptée. Utilisez <code>Origin</code> comme contrôle complémentaire, pas comme unique défense.</p>
+        </section>
+        <section class="quiz-section" id="quiz" aria-labelledby="quiz-title"><div class="quiz-card"><p class="quiz-kicker">Contrôle de connaissances</p><h2 id="quiz-title">Quiz — CSRF et sessions</h2><p class="quiz-lead">Vérifiez les notions de cette séance.</p>
+          <div class="quiz-facts"><span>▤ &nbsp;<strong>5</strong> questions</span><span>◷ &nbsp;<strong>5 min</strong></span><span>◎ &nbsp;<strong>70 %</strong> requis</span></div>
+          <div class="quiz-info" id="quiz-intro"><h3>INFORMATIONS</h3><ul><li>Une seule réponse correcte par question.</li><li>Les explications apparaissent à la fin.</li></ul></div><button class="primary-button" id="start-quiz" type="button">▶ &nbsp;Démarrer le quiz</button>
+          <div class="quiz-play" id="quiz-play" hidden><div class="quiz-progress-label"><span id="question-count"></span><span id="quiz-score" aria-live="polite"></span></div><div class="quiz-progress" role="progressbar" aria-label="Progression du quiz" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0"><span id="quiz-progress-fill"></span></div><h3 class="question" id="question-text" tabindex="-1"></h3><div class="answer-list" id="answer-list"></div><p class="feedback" id="feedback" aria-live="polite"></p><button class="primary-button" id="next-question" type="button" disabled>Question suivante</button></div><div class="quiz-result" id="quiz-result" aria-live="polite" hidden></div>
+        </div></section>
+        <section id="bilan"><h2>Bilan</h2><ul class="checklist"><li>J'ai identifié l'action qui change l'état.</li><li>J'ai distingué origine et site.</li><li>J'ai compris le rôle du token CSRF.</li></ul><p><a class="source-link" href="./jour-16-csrf-sessions.md">Source Markdown</a></p></section>
+      </article>
+      <footer>Documentation pédagogique · Web Pentest · Exercices sur des environnements autorisés uniquement.</footer>
+    </main>
+    <aside class="takeaway"><p class="side-label">À retenir</p><p>Un cookie de session authentifie ; un token CSRF aide à valider l'intention de la requête.</p><a href="#quiz">Aller au quiz ↓</a></aside>
+  </div>
+  <script type="application/json" id="quiz-data">[
+    {"prompt":"Quel élément le navigateur peut-il joindre automatiquement ?","answers":["Le cookie de session","Le token CSRF de l'application","Le mot de passe"],"correct":0,"explanation":"Le navigateur transmet le cookie selon les règles de cookies."},
+    {"prompt":"Les ports font-ils partie de l'origine ?","answers":["Oui","Non"],"correct":0,"explanation":"L'origine comprend schéma, hôte et port."},
+    {"prompt":"CORS protège-t-il à lui seul contre CSRF ?","answers":["Oui","Non"],"correct":1,"explanation":"CORS n'empêche pas toutes les requêtes cross-origin."},
+    {"prompt":"Quand vérifier le token CSRF ?","answers":["Avant toute action sensible","Après l'écriture en base"],"correct":0,"explanation":"La vérification doit précéder la modification d'état."},
+    {"prompt":"SameSite remplace-t-il toujours les tokens CSRF ?","answers":["Oui","Non"],"correct":1,"explanation":"SameSite est une défense complémentaire, avec des limites."}
+  ]</script>
+  <script src="./quiz.js"></script>
+</body>
+</html>

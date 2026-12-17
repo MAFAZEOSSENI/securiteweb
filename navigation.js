@@ -14,6 +14,16 @@ const lessons = [
   { day: 13, title: "BOLA / IDOR dans une API", href: "./jour-13-bola-api.html" },
   { day: 14, title: "SQL Injection avec Node.js", href: "./jour-14-sqli-node.html" },
   { day: 15, title: "Stored XSS avec Node.js", href: "./jour-15-stored-xss-node.html" },
+  { day: 16, title: "CSRF et sécurité des sessions", href: "./jour-16-csrf-sessions.html" },
+  { day: 17, title: "IDOR et contrôle d'accès", href: "./jour-17-idor-control-access.html" },
+  { day: 18, title: "JWT et sécurité des API", href: "./jour-18-jwt-api-security.html" },
+  { day: 19, title: "SQL Injection avec PostgreSQL", href: "./jour-19-sqli-postgresql.html" },
+  { day: 20, title: "Cross-Site Scripting", href: "./jour-20-xss.html" },
+  { day: 21, title: "IDOR et isolation des données", href: "./jour-21-idor-postgresql.html" },
+  { day: 22, title: "JWT Security et permissions", href: "./jour-22-jwt-security.html" },
+  { day: 23, title: "SQL Injection aveugle", href: "./jour-23-blind-sqli.html" },
+  { day: 24, title: "SSRF et requêtes sortantes", href: "./jour-24-ssrf.html" },
+  { day: 25, title: "XSS avancée et défense du navigateur", href: "./jour-25-xss-avancee.html" },
 ];
 
 const currentFile = decodeURIComponent(location.pathname.split("/").pop() || "index.html");

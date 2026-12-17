@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="./navigation.js" defer></script>
+  <meta name="theme-color" content="#11131a">
+  <meta name="description" content="Comprendre les signaux des injections SQL aveugles et les prévenir sans extraction de données.">
+  <title>Blind SQLi — Web Pentest, Jour 23</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="reading-progress" aria-hidden="true"><span id="reading-progress-fill"></span></div>
+  <header class="topbar"><a class="brand" href="./jour-22-jwt-security.html" aria-label="Retour à la leçon 22"><span class="brand-mark">WP</span><span>Web Pentest / Formation</span></a><span class="topbar-note">Parcours avancé · Jour 23</span></header>
+  <div class="layout" id="top">
+    <nav class="toc" aria-label="Sommaire de la leçon"><p class="toc-title">Sur cette page</p><ul><li><a href="#objectifs">Objectifs</a></li><li><a href="#concept">Signaux aveugles</a></li><li><a href="#laboratoire">Observation locale</a></li><li><a href="#correction">Prévention</a></li><li><a href="#quiz">Quiz · 5 questions</a></li><li><a href="#bilan">Bilan</a></li></ul></nav>
+    <main>
+      <div class="breadcrumbs">Formation <span>›</span> Base de données <span>›</span> SQLi aveugle</div>
+      <header><p class="eyebrow">Base de données · Leçon 23</p><h1>SQL Injection aveugle</h1><p class="intro">Apprenez à reconnaître des changements de comportement sans réponse SQL visible et à corriger la cause sans extraire de données.</p><div class="meta"><span>◷ &nbsp;<strong>90–120 min</strong></span><span>◎ &nbsp;Intermédiaire à avancé</span><span>▤ &nbsp;<strong>Quiz · 5 questions</strong></span></div></header>
+      <aside class="callout" role="note"><strong>Laboratoire strictement local.</strong> Comparez uniquement l'application et le jeu de données synthétique prévus. N'utilisez pas d'extraction automatisée ni de délai forcé sur un service partagé.</aside>
+      <section class="learn-card" id="objectifs"><h2>Ce que vous allez apprendre</h2><ul><li>Distinguer signaux booléens et temporels.</li><li>Comprendre les limites d'une observation de latence.</li><li>Utiliser des requêtes paramétrées.</li><li>Écrire des tests de non-régression non destructifs.</li></ul></section>
+      <article>
+        <section id="concept"><h2>Quand la réponse ne révèle pas les données</h2><p>Une SQLi aveugle ne retourne pas nécessairement les résultats de la requête. Une différence de branche, de statut ou de temps peut constituer un signal indirect. Ces variations sont aussi sensibles au cache, à la charge et au réseau ; une latence isolée ne prouve rien.</p><p>Le but du laboratoire est de comprendre le signal et de corriger le code, pas de reconstituer le contenu d'une base.</p></section>
+        <section id="laboratoire"><h2>Observer sans extraire</h2><ol><li>Examinez la route locale et les journaux SQL avec des données synthétiques.</li><li>Comparez les réponses à des entrées ordinaires, absentes et contenant de la ponctuation.</li><li>Relevez uniquement statut, taille de réponse et chemin de code.</li><li>Arrêtez l'observation si elle nécessite des délais artificiels ou une collecte de données.</li></ol></section>
+        <section id="correction"><h2>Supprimer la cause</h2><p>Utilisez une requête paramétrée, gardez les erreurs SQL détaillées dans les journaux privés et renvoyez une réponse générique au client. Ajoutez des tests qui vérifient que les valeurs inhabituelles restent des données et que les résultats sont limités au jeu synthétique.</p><p>Les tests recommandés sont détaillés dans la <a href="./jour-23-blind-sqli.md">source Markdown</a>.</p></section>
+        <section class="quiz-section" id="quiz" aria-labelledby="quiz-title"><div class="quiz-card"><p class="quiz-kicker">Contrôle de connaissances</p><h2 id="quiz-title">Quiz — SQLi aveugle</h2><p class="quiz-lead">Vérifiez les notions de cette séance.</p><div class="quiz-facts"><span>▤ &nbsp;<strong>5</strong> questions</span><span>◷ &nbsp;<strong>5 min</strong></span><span>◎ &nbsp;<strong>70 %</strong> requis</span></div><div class="quiz-info" id="quiz-intro"><h3>INFORMATIONS</h3><ul><li>Une seule réponse correcte par question.</li><li>Les explications apparaissent à la fin.</li></ul></div><button class="primary-button" id="start-quiz" type="button">▶ &nbsp;Démarrer le quiz</button><div class="quiz-play" id="quiz-play" hidden><div class="quiz-progress-label"><span id="question-count"></span><span id="quiz-score" aria-live="polite"></span></div><div class="quiz-progress" role="progressbar" aria-label="Progression du quiz" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0"><span id="quiz-progress-fill"></span></div><h3 class="question" id="question-text" tabindex="-1"></h3><div class="answer-list" id="answer-list"></div><p class="feedback" id="feedback" aria-live="polite"></p><button class="primary-button" id="next-question" type="button" disabled>Question suivante</button></div><div class="quiz-result" id="quiz-result" aria-live="polite" hidden></div></div></section>
+        <section id="bilan"><h2>Bilan</h2><ul class="checklist"><li>J'ai identifié les signaux sans récupérer de données.</li><li>J'ai pris en compte les variations de latence.</li><li>J'ai privilégié les requêtes paramétrées.</li></ul><p><a class="source-link" href="./jour-23-blind-sqli.md">Source Markdown</a></p></section>
+      </article>
+      <footer>Documentation pédagogique · Web Pentest · Exercices sur des environnements autorisés uniquement.</footer>
+    </main>
+    <aside class="takeaway"><p class="side-label">À retenir</p><p>Une SQLi aveugle est toujours une injection : les paramètres liés corrigent sa cause.</p><a href="#quiz">Aller au quiz ↓</a></aside>
+  </div>
+  <script type="application/json" id="quiz-data">[
+    {"prompt":"Que peut révéler une SQLi aveugle ?","answers":["Un signal indirect de réponse","Toujours le contenu complet de la base"],"correct":0,"explanation":"La réponse peut ne montrer qu'une différence de comportement."},
+    {"prompt":"Une latence isolée prouve-t-elle une injection ?","answers":["Oui","Non"],"correct":1,"explanation":"Charge, réseau et cache influencent aussi le temps."},
+    {"prompt":"Quel est l'objectif du laboratoire ?","answers":["Extraire les données","Comprendre le signal puis corriger le code"],"correct":1,"explanation":"L'exercice reste non destructif et local."},
+    {"prompt":"Quelle correction élimine la cause ?","answers":["Paramétrer la requête","Masquer le bouton"],"correct":0,"explanation":"Les paramètres séparent les valeurs de la syntaxe."},
+    {"prompt":"Faut-il lancer des extractions automatisées sur des données réelles ?","answers":["Oui","Non"],"correct":1,"explanation":"L'exercice ne vise aucune extraction ni aucun système réel."}
+  ]</script>
+  <script src="./quiz.js"></script>
+</body>
+</html>

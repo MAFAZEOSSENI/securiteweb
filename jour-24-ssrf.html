@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="./navigation.js" defer></script>
+  <meta name="theme-color" content="#11131a">
+  <meta name="description" content="Comprendre le risque SSRF et concevoir des imports réseau limités à des destinations explicitement autorisées.">
+  <title>SSRF — Web Pentest, Jour 24</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="reading-progress" aria-hidden="true"><span id="reading-progress-fill"></span></div>
+  <header class="topbar"><a class="brand" href="./jour-23-blind-sqli.html" aria-label="Retour à la leçon 23"><span class="brand-mark">WP</span><span>Web Pentest / Formation</span></a><span class="topbar-note">Parcours avancé · Jour 24</span></header>
+  <div class="layout" id="top">
+    <nav class="toc" aria-label="Sommaire de la leçon"><p class="toc-title">Sur cette page</p><ul><li><a href="#objectifs">Objectifs</a></li><li><a href="#concept">Comprendre SSRF</a></li><li><a href="#laboratoire">Destination locale fixe</a></li><li><a href="#correction">Défenses réseau</a></li><li><a href="#quiz">Quiz · 5 questions</a></li><li><a href="#bilan">Bilan</a></li></ul></nav>
+    <main>
+      <div class="breadcrumbs">Formation <span>›</span> Réseau serveur <span>›</span> SSRF</div>
+      <header><p class="eyebrow">Sécurité serveur · Leçon 24</p><h1>SSRF et requêtes sortantes</h1><p class="intro">Comprenez le risque lorsqu'un serveur récupère une ressource selon une entrée utilisateur, puis concevez une fonctionnalité d'import limitée à des destinations prévues.</p><div class="meta"><span>◷ &nbsp;<strong>90–120 min</strong></span><span>◎ &nbsp;Intermédiaire à avancé</span><span>▤ &nbsp;<strong>Quiz · 5 questions</strong></span></div></header>
+      <aside class="callout" role="note"><strong>Périmètre strictement local.</strong> N'utilisez aucune URL publique, adresse privée réelle, ressource cloud ou service d'entreprise. Le serveur fictif écoute seulement sur <code>127.0.0.1</code>.</aside>
+      <section class="learn-card" id="objectifs"><h2>Ce que vous allez apprendre</h2><ul><li>Comprendre qu'une SSRF fait requêter le serveur.</li><li>Identifier les imports réseau sensibles.</li><li>Évaluer redirections et résolution DNS.</li><li>Limiter les destinations et les sorties réseau.</li></ul></section>
+      <article>
+        <section id="concept"><h2>Le serveur devient un intermédiaire</h2><p>Une fonctionnalité d'import peut transformer une entrée en requête réseau effectuée avec les accès du serveur. Le risque dépend alors des destinations et services joignables depuis cet environnement.</p><p>Ne tentez jamais d'atteindre une métadonnée cloud, une adresse interne réelle ou un hôte tiers. Étudiez uniquement le flux de données et les protections du code.</p></section>
+        <section id="laboratoire"><h2>Tester une destination locale fixe</h2><p>Le laboratoire sûr associe un nom symbolique à une seule URL de démonstration connue :</p><pre><code>const sources = new Map([
+  ["catalogue-demo", "http://127.0.0.1:5001/catalogue"],
+]);
+
+async function loadSource(name) {
+  const target = sources.get(name);
+  if (!target) throw new Error("Source non autorisée");
+  return fetch(target, {
+    redirect: "error",
+    signal: AbortSignal.timeout(2000),
+  });
+}</code></pre><p>Le service local ne retourne que des données fictives. Testez le nom autorisé, un nom inconnu et une redirection refusée. N'acceptez pas une URL arbitraire du client.</p></section>
+        <section id="correction"><h2>Défense en profondeur</h2><ul><li>Préférez une destination fixe ou une allowlist stricte.</li><li>Si les URL sont nécessaires, contrôlez schéma, hôte, port et adresse réellement résolue.</li><li>Refusez ou revalidez chaque redirection.</li><li>Limitez temps, taille et types de réponse.</li><li>Restreignez les sorties réseau au niveau infrastructure.</li></ul><p>La <a href="./jour-24-ssrf.md">source Markdown</a> explique pourquoi une simple validation textuelle de l'hôte ne suffit pas.</p></section>
+        <section class="quiz-section" id="quiz" aria-labelledby="quiz-title"><div class="quiz-card"><p class="quiz-kicker">Contrôle de connaissances</p><h2 id="quiz-title">Quiz — SSRF</h2><p class="quiz-lead">Vérifiez les notions de cette séance.</p><div class="quiz-facts"><span>▤ &nbsp;<strong>5</strong> questions</span><span>◷ &nbsp;<strong>5 min</strong></span><span>◎ &nbsp;<strong>70 %</strong> requis</span></div><div class="quiz-info" id="quiz-intro"><h3>INFORMATIONS</h3><ul><li>Une seule réponse correcte par question.</li><li>Les explications apparaissent à la fin.</li></ul></div><button class="primary-button" id="start-quiz" type="button">▶ &nbsp;Démarrer le quiz</button><div class="quiz-play" id="quiz-play" hidden><div class="quiz-progress-label"><span id="question-count"></span><span id="quiz-score" aria-live="polite"></span></div><div class="quiz-progress" role="progressbar" aria-label="Progression du quiz" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0"><span id="quiz-progress-fill"></span></div><h3 class="question" id="question-text" tabindex="-1"></h3><div class="answer-list" id="answer-list"></div><p class="feedback" id="feedback" aria-live="polite"></p><button class="primary-button" id="next-question" type="button" disabled>Question suivante</button></div><div class="quiz-result" id="quiz-result" aria-live="polite" hidden></div></div></section>
+        <section id="bilan"><h2>Bilan</h2><ul class="checklist"><li>J'ai identifié l'entrée qui peut influencer une requête serveur.</li><li>J'ai limité le choix à une destination fixe.</li><li>J'ai compris le rôle des restrictions réseau.</li></ul><p><a class="source-link" href="./jour-24-ssrf.md">Source Markdown</a></p></section>
+      </article>
+      <footer>Documentation pédagogique · Web Pentest · Exercices sur des environnements autorisés uniquement.</footer>
+    </main>
+    <aside class="takeaway"><p class="side-label">À retenir</p><p>Ne laissez pas une entrée libre choisir la destination réseau du serveur.</p><a href="#quiz">Aller au quiz ↓</a></aside>
+  </div>
+  <script type="application/json" id="quiz-data">[
+    {"prompt":"Qui effectue la requête dans une SSRF ?","answers":["Le serveur de l'application","Le navigateur uniquement"],"correct":0,"explanation":"Le serveur agit comme intermédiaire réseau."},
+    {"prompt":"Pourquoi utiliser un nom symbolique et une destination fixe ?","answers":["Pour limiter les destinations possibles","Pour contourner le DNS"],"correct":0,"explanation":"Une allowlist évite les URL arbitraires."},
+    {"prompt":"Que faut-il faire avec les redirections ?","answers":["Les accepter toutes","Les refuser ou revalider la destination"],"correct":1,"explanation":"Une redirection peut changer la destination réellement contactée."},
+    {"prompt":"Un contrôle d'URL textuel suffit-il toujours ?","answers":["Oui","Non"],"correct":1,"explanation":"La résolution et la destination finale doivent aussi être contrôlées."},
+    {"prompt":"Quelle défense complète la validation applicative ?","answers":["Une restriction des sorties réseau","Un message d'erreur détaillé"],"correct":0,"explanation":"Les règles réseau limitent les destinations joignables."}
+  ]</script>
+  <script src="./quiz.js"></script>
+</body>
+</html>

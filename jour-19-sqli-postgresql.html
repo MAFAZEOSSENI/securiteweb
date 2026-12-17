@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="./navigation.js" defer></script>
+  <meta name="theme-color" content="#11131a">
+  <meta name="description" content="Comprendre la cause des injections SQL et appliquer des requêtes paramétrées avec Node.js et PostgreSQL.">
+  <title>SQL Injection PostgreSQL — Web Pentest, Jour 19</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="reading-progress" aria-hidden="true"><span id="reading-progress-fill"></span></div>
+  <header class="topbar"><a class="brand" href="./jour-18-jwt-api-security.html" aria-label="Retour à la leçon 18"><span class="brand-mark">WP</span><span>Web Pentest / Formation</span></a><span class="topbar-note">Parcours avancé · Jour 19</span></header>
+  <div class="layout" id="top">
+    <nav class="toc" aria-label="Sommaire de la leçon"><p class="toc-title">Sur cette page</p><ul><li><a href="#objectifs">Objectifs</a></li><li><a href="#concept">Cause d'une SQLi</a></li><li><a href="#laboratoire">Revue locale</a></li><li><a href="#correction">Requêtes paramétrées</a></li><li><a href="#quiz">Quiz · 5 questions</a></li><li><a href="#bilan">Bilan</a></li></ul></nav>
+    <main>
+      <div class="breadcrumbs">Formation <span>›</span> Données <span>›</span> SQL Injection</div>
+      <header><p class="eyebrow">Base de données · Leçon 19</p><h1>SQL Injection avec Node.js et PostgreSQL</h1><p class="intro">Repérez la concaténation qui mélange une entrée avec la syntaxe SQL, puis corrigez-la avec les paramètres de `node-postgres`.</p><div class="meta"><span>◷ &nbsp;<strong>90–120 min</strong></span><span>◎ &nbsp;Intermédiaire</span><span>▤ &nbsp;<strong>Quiz · 5 questions</strong></span></div></header>
+      <aside class="callout" role="note"><strong>Laboratoire local uniquement.</strong> Utilisez une base PostgreSQL fictive et une application qui écoute sur <code>127.0.0.1</code>.</aside>
+      <section class="learn-card" id="objectifs"><h2>Ce que vous allez apprendre</h2><ul><li>Repérer une concaténation SQL dangereuse.</li><li>Comprendre la séparation entre requête et données.</li><li>Utiliser les paramètres `$1`, `$2` de PostgreSQL.</li><li>Écrire des vérifications de non-régression.</li></ul></section>
+      <article>
+        <section id="concept"><h2>La cause d'une injection</h2><p>Une injection apparaît quand l'application insère une valeur contrôlée dans la syntaxe d'une requête SQL. Le problème n'est pas un caractère isolé : c'est l'assemblage de code et de données par concaténation.</p><p>Dans ce cours, n'utilisez que les comptes et enregistrements factices prévus par le laboratoire. N'exécutez aucun test sur une base partagée ou distante.</p></section>
+        <section id="laboratoire"><h2>Revoir une recherche locale</h2><ol><li>Démarrez PostgreSQL et l'API de démonstration sur votre machine.</li><li>Effectuez une recherche normale et observez le journal SQL du laboratoire.</li><li>Suivez le paramètre de recherche dans le code jusqu'à l'appel à la base.</li><li>Vérifiez que les erreurs détaillées restent dans les journaux locaux.</li></ol><p>Les étapes et le test d'une entrée ordinaire avec ponctuation figurent dans la <a href="./jour-19-sqli-postgresql.md">source Markdown</a>.</p></section>
+        <section id="correction"><h2>Paramétrer la requête</h2><p>Avec `node-postgres`, transmettez les valeurs séparément :</p><pre><code>const result = await pool.query(
+  "SELECT id, name FROM products WHERE name = $1",
+  [searchTerm],
+);</code></pre><p>Les paramètres servent aux valeurs. Pour un nom de colonne ou un ordre de tri, choisissez parmi une liste blanche définie par l'application.</p></section>
+        <section class="quiz-section" id="quiz" aria-labelledby="quiz-title"><div class="quiz-card"><p class="quiz-kicker">Contrôle de connaissances</p><h2 id="quiz-title">Quiz — SQL Injection PostgreSQL</h2><p class="quiz-lead">Vérifiez les notions de cette séance.</p><div class="quiz-facts"><span>▤ &nbsp;<strong>5</strong> questions</span><span>◷ &nbsp;<strong>5 min</strong></span><span>◎ &nbsp;<strong>70 %</strong> requis</span></div><div class="quiz-info" id="quiz-intro"><h3>INFORMATIONS</h3><ul><li>Une seule réponse correcte par question.</li><li>Les explications apparaissent à la fin.</li></ul></div><button class="primary-button" id="start-quiz" type="button">▶ &nbsp;Démarrer le quiz</button><div class="quiz-play" id="quiz-play" hidden><div class="quiz-progress-label"><span id="question-count"></span><span id="quiz-score" aria-live="polite"></span></div><div class="quiz-progress" role="progressbar" aria-label="Progression du quiz" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0"><span id="quiz-progress-fill"></span></div><h3 class="question" id="question-text" tabindex="-1"></h3><div class="answer-list" id="answer-list"></div><p class="feedback" id="feedback" aria-live="polite"></p><button class="primary-button" id="next-question" type="button" disabled>Question suivante</button></div><div class="quiz-result" id="quiz-result" aria-live="polite" hidden></div></div></section>
+        <section id="bilan"><h2>Bilan</h2><ul class="checklist"><li>J'ai suivi la donnée jusqu'à la requête SQL.</li><li>J'ai séparé les valeurs de la syntaxe.</li><li>J'ai prévu des tests sur les données locales.</li></ul><p><a class="source-link" href="./jour-19-sqli-postgresql.md">Source Markdown</a></p></section>
+      </article>
+      <footer>Documentation pédagogique · Web Pentest · Exercices sur des environnements autorisés uniquement.</footer>
+    </main>
+    <aside class="takeaway"><p class="side-label">À retenir</p><p>Les requêtes paramétrées séparent les données de la syntaxe SQL.</p><a href="#quiz">Aller au quiz ↓</a></aside>
+  </div>
+  <script type="application/json" id="quiz-data">[
+    {"prompt":"Quelle est la cause principale d'une injection SQL ?","answers":["Un mot-clé SQL","La concaténation non sûre de données et de syntaxe"],"correct":1,"explanation":"Le mélange du code et des valeurs crée la faiblesse."},
+    {"prompt":"Que représente `$1` dans `node-postgres` ?","answers":["Une valeur liée séparément","Une colonne choisie par l'utilisateur"],"correct":0,"explanation":"Le premier paramètre est lié séparément à la requête."},
+    {"prompt":"Comment choisir dynamiquement un ordre de tri ?","answers":["Concaténer n'importe quelle entrée","Utiliser une liste blanche"],"correct":1,"explanation":"Les paramètres ne remplacent pas les identifiants SQL."},
+    {"prompt":"L'échappement manuel est-il préférable aux paramètres ?","answers":["Oui","Non"],"correct":1,"explanation":"Les paramètres sont la méthode fiable pour les valeurs."},
+    {"prompt":"Où exécuter les exercices ?","answers":["Sur une base réelle","Sur une base locale avec données synthétiques"],"correct":1,"explanation":"Le laboratoire reste isolé et utilise des données fictives."}
+  ]</script>
+  <script src="./quiz.js"></script>
+</body>
+</html>

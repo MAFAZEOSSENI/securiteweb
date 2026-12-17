@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="./navigation.js" defer></script>
+  <meta name="theme-color" content="#11131a">
+  <meta name="description" content="Renforcer l'isolation des objets d'une API multi-utilisateur avec des contrôles d'accès PostgreSQL.">
+  <title>IDOR et isolation des données — Web Pentest, Jour 21</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="reading-progress" aria-hidden="true"><span id="reading-progress-fill"></span></div>
+  <header class="topbar"><a class="brand" href="./jour-20-xss.html" aria-label="Retour à la leçon 20"><span class="brand-mark">WP</span><span>Web Pentest / Formation</span></a><span class="topbar-note">Parcours avancé · Jour 21</span></header>
+  <div class="layout" id="top">
+    <nav class="toc" aria-label="Sommaire de la leçon"><p class="toc-title">Sur cette page</p><ul><li><a href="#objectifs">Objectifs</a></li><li><a href="#concept">Isolation objet</a></li><li><a href="#laboratoire">Matrice de test</a></li><li><a href="#correction">Requête SQL</a></li><li><a href="#quiz">Quiz · 5 questions</a></li><li><a href="#bilan">Bilan</a></li></ul></nav>
+    <main>
+      <div class="breadcrumbs">Formation <span>›</span> API multi-utilisateur <span>›</span> IDOR</div>
+      <header><p class="eyebrow">Contrôle d'accès · Leçon 21</p><h1>IDOR et isolation des données</h1><p class="intro">Approfondissez le contrôle d'accès objet dans une API Node.js/PostgreSQL et vérifiez que les ressources de deux utilisateurs restent isolées.</p><div class="meta"><span>◷ &nbsp;<strong>90–120 min</strong></span><span>◎ &nbsp;Intermédiaire à avancé</span><span>▤ &nbsp;<strong>Quiz · 5 questions</strong></span></div></header>
+      <aside class="callout" role="note"><strong>Laboratoire autorisé uniquement.</strong> Les utilisateurs et commandes sont fictifs et stockés dans PostgreSQL local.</aside>
+      <section class="learn-card" id="objectifs"><h2>Ce que vous allez apprendre</h2><ul><li>Repérer un IDOR dans une API multi-utilisateur.</li><li>Restreindre chaque requête à son propriétaire ou tenant.</li><li>Vérifier lectures, mises à jour et suppressions.</li><li>Écrire des tests d'isolation négatifs.</li></ul></section>
+      <article>
+        <section id="concept"><h2>L'autorisation doit suivre l'objet</h2><p>Une route peut exiger une session tout en retournant une ressource appartenant à un autre compte. L'identifiant fourni dans l'URL ne constitue pas une preuve de propriété.</p><p>Dans un SaaS multi-tenant, le contexte du tenant doit provenir d'une identité authentifiée et vérifiée côté serveur.</p></section>
+        <section id="laboratoire"><h2>Construire une matrice</h2><ol><li>Créez deux utilisateurs et deux commandes synthétiques.</li><li>Relevez les accès attendus de chaque propriétaire.</li><li>Pour chaque lecture et modification, vérifiez l'accès avec le compte propriétaire et un autre compte.</li><li>Contrôlez aussi le cas où l'objet n'existe pas.</li></ol><p>Le laboratoire reste sur <code>127.0.0.1</code>. Ne testez aucune API réelle.</p></section>
+        <section id="correction"><h2>Scoper la requête SQL</h2><p>Incluez l'identifiant authentifié du propriétaire dans chaque requête :</p><pre><code>const result = await pool.query(
+  "SELECT id, status, total FROM orders WHERE id = $1 AND owner_id = $2",
+  [orderId, req.user.id],
+);</code></pre><p>Appliquez le même filtre aux opérations d'écriture. Si aucune ligne n'est affectée, refusez l'action sans retourner les données d'un autre compte. La <a href="./jour-21-idor-postgresql.md">source Markdown</a> propose une matrice de tests.</p></section>
+        <section class="quiz-section" id="quiz" aria-labelledby="quiz-title"><div class="quiz-card"><p class="quiz-kicker">Contrôle de connaissances</p><h2 id="quiz-title">Quiz — IDOR avancé</h2><p class="quiz-lead">Vérifiez les notions de cette séance.</p><div class="quiz-facts"><span>▤ &nbsp;<strong>5</strong> questions</span><span>◷ &nbsp;<strong>5 min</strong></span><span>◎ &nbsp;<strong>70 %</strong> requis</span></div><div class="quiz-info" id="quiz-intro"><h3>INFORMATIONS</h3><ul><li>Une seule réponse correcte par question.</li><li>Les explications apparaissent à la fin.</li></ul></div><button class="primary-button" id="start-quiz" type="button">▶ &nbsp;Démarrer le quiz</button><div class="quiz-play" id="quiz-play" hidden><div class="quiz-progress-label"><span id="question-count"></span><span id="quiz-score" aria-live="polite"></span></div><div class="quiz-progress" role="progressbar" aria-label="Progression du quiz" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0"><span id="quiz-progress-fill"></span></div><h3 class="question" id="question-text" tabindex="-1"></h3><div class="answer-list" id="answer-list"></div><p class="feedback" id="feedback" aria-live="polite"></p><button class="primary-button" id="next-question" type="button" disabled>Question suivante</button></div><div class="quiz-result" id="quiz-result" aria-live="polite" hidden></div></div></section>
+        <section id="bilan"><h2>Bilan</h2><ul class="checklist"><li>J'ai identifié l'identité authentifiée.</li><li>J'ai inclus le propriétaire dans les opérations SQL.</li><li>J'ai testé les cas propriétaire et autre utilisateur.</li></ul><p><a class="source-link" href="./jour-21-idor-postgresql.md">Source Markdown</a></p></section>
+      </article>
+      <footer>Documentation pédagogique · Web Pentest · Exercices sur des environnements autorisés uniquement.</footer>
+    </main>
+    <aside class="takeaway"><p class="side-label">À retenir</p><p>Chaque requête de données doit être limitée au propriétaire autorisé.</p><a href="#quiz">Aller au quiz ↓</a></aside>
+  </div>
+  <script type="application/json" id="quiz-data">[
+    {"prompt":"D'où doit provenir l'identifiant du propriétaire ?","answers":["Du contexte authentifié côté serveur","D'un paramètre libre du client"],"correct":0,"explanation":"Le client ne choisit pas le propriétaire qui autorise la requête."},
+    {"prompt":"Sur quelles opérations vérifier l'accès objet ?","answers":["Les lectures uniquement","Les lectures et toutes les écritures"],"correct":1,"explanation":"Mise à jour et suppression nécessitent aussi l'autorisation."},
+    {"prompt":"Que doit inclure la requête SQL ?","answers":["L'id de l'objet seulement","L'id de l'objet et son propriétaire"],"correct":1,"explanation":"Le filtre de propriétaire limite les données retournées."},
+    {"prompt":"Une session valide prouve-t-elle la propriété d'une commande ?","answers":["Oui","Non"],"correct":1,"explanation":"L'identité ne remplace pas l'autorisation objet."},
+    {"prompt":"Pourquoi ajouter des tests négatifs ?","answers":["Pour vérifier l'isolation entre comptes","Pour ralentir l'API"],"correct":0,"explanation":"Les tests négatifs détectent les fuites entre utilisateurs."}
+  ]</script>
+  <script src="./quiz.js"></script>
+</body>
+</html>

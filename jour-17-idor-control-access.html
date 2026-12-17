@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="./navigation.js" defer></script>
+  <meta name="theme-color" content="#11131a">
+  <meta name="description" content="Identifier et corriger les défauts IDOR et les contrôles d'accès au niveau objet dans une API locale.">
+  <title>IDOR et contrôle d'accès — Web Pentest, Jour 17</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="reading-progress" aria-hidden="true"><span id="reading-progress-fill"></span></div>
+  <header class="topbar"><a class="brand" href="./jour-16-csrf-sessions.html" aria-label="Retour à la leçon 16"><span class="brand-mark">WP</span><span>Web Pentest / Formation</span></a><span class="topbar-note">Parcours avancé · Jour 17</span></header>
+  <div class="layout" id="top">
+    <nav class="toc" aria-label="Sommaire de la leçon"><p class="toc-title">Sur cette page</p><ul><li><a href="#objectifs">Objectifs</a></li><li><a href="#concept">IDOR et BOLA</a></li><li><a href="#laboratoire">Test local</a></li><li><a href="#correction">Correction</a></li><li><a href="#quiz">Quiz · 5 questions</a></li><li><a href="#bilan">Bilan</a></li></ul></nav>
+    <main>
+      <div class="breadcrumbs">Formation <span>›</span> API <span>›</span> Contrôle d'accès</div>
+      <header><p class="eyebrow">API · Leçon 17</p><h1>IDOR et Broken Access Control</h1><p class="intro">Une session valide ne donne pas automatiquement accès à toutes les commandes. Apprenez à vérifier l'autorisation pour chaque objet demandé.</p><div class="meta"><span>◷ &nbsp;<strong>90–120 min</strong></span><span>◎ &nbsp;Intermédiaire</span><span>▤ &nbsp;<strong>Quiz · 5 questions</strong></span></div></header>
+      <aside class="callout" role="note"><strong>Laboratoire autorisé uniquement.</strong> Utilisez des comptes et des commandes fictifs dans l'API liée à <code>127.0.0.1</code>.</aside>
+      <section class="learn-card" id="objectifs"><h2>Ce que vous allez apprendre</h2><ul><li>Distinguer authentification et autorisation.</li><li>Repérer un contrôle d'accès objet absent.</li><li>Comprendre IDOR et BOLA.</li><li>Tester l'isolation entre deux utilisateurs fictifs.</li></ul></section>
+      <article>
+        <section id="concept"><h2>Pourquoi un identifiant ne suffit pas</h2><p>Un défaut IDOR se produit lorsqu'un serveur authentifie l'utilisateur, mais n'établit pas son droit sur l'objet demandé. BOLA décrit le même type de problème au niveau des objets d'une API.</p><p>Des identifiants aléatoires ou un bouton masqué dans l'interface ne remplacent pas une vérification d'autorisation côté serveur.</p></section>
+        <section id="laboratoire"><h2>Tester une API locale</h2><ol><li>Créez deux comptes fictifs et une commande pour chacun.</li><li>Avec Alice, consultez une commande qui lui appartient.</li><li>Dans le laboratoire uniquement, demandez un identifiant appartenant à Bob.</li><li>Vérifiez le statut HTTP et l'intégralité du corps de réponse.</li></ol><p>La requête ne doit contenir aucune donnée d'un autre utilisateur. N'effectuez pas ce test sur un service réel ou tiers.</p></section>
+        <section id="correction"><h2>Vérifier propriétaire et objet ensemble</h2><p>Associez l'identifiant de l'objet à l'identité authentifiée dans la logique serveur ou la requête SQL :</p><pre><code>SELECT id, status, total
+FROM orders
+WHERE id = $1 AND owner_id = $2;</code></pre><p>La valeur du propriétaire doit provenir de la session vérifiée, pas du corps de requête. La <a href="./jour-17-idor-control-access.md">source Markdown</a> contient l'exemple côté Node.js et la matrice de tests.</p></section>
+        <section class="quiz-section" id="quiz" aria-labelledby="quiz-title"><div class="quiz-card"><p class="quiz-kicker">Contrôle de connaissances</p><h2 id="quiz-title">Quiz — IDOR</h2><p class="quiz-lead">Vérifiez les notions de cette séance.</p><div class="quiz-facts"><span>▤ &nbsp;<strong>5</strong> questions</span><span>◷ &nbsp;<strong>5 min</strong></span><span>◎ &nbsp;<strong>70 %</strong> requis</span></div><div class="quiz-info" id="quiz-intro"><h3>INFORMATIONS</h3><ul><li>Une seule réponse correcte par question.</li><li>Les explications apparaissent à la fin.</li></ul></div><button class="primary-button" id="start-quiz" type="button">▶ &nbsp;Démarrer le quiz</button><div class="quiz-play" id="quiz-play" hidden><div class="quiz-progress-label"><span id="question-count"></span><span id="quiz-score" aria-live="polite"></span></div><div class="quiz-progress" role="progressbar" aria-label="Progression du quiz" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0"><span id="quiz-progress-fill"></span></div><h3 class="question" id="question-text" tabindex="-1"></h3><div class="answer-list" id="answer-list"></div><p class="feedback" id="feedback" aria-live="polite"></p><button class="primary-button" id="next-question" type="button" disabled>Question suivante</button></div><div class="quiz-result" id="quiz-result" aria-live="polite" hidden></div></div></section>
+        <section id="bilan"><h2>Bilan</h2><ul class="checklist"><li>J'ai distingué identité et autorisation.</li><li>J'ai vérifié l'accès avec deux comptes fictifs.</li><li>J'ai testé que la réponse ne divulgue pas l'objet tiers.</li></ul><p><a class="source-link" href="./jour-17-idor-control-access.md">Source Markdown</a></p></section>
+      </article>
+      <footer>Documentation pédagogique · Web Pentest · Exercices sur des environnements autorisés uniquement.</footer>
+    </main>
+    <aside class="takeaway"><p class="side-label">À retenir</p><p>Chaque lecture et chaque écriture doit vérifier les droits sur l'objet demandé.</p><a href="#quiz">Aller au quiz ↓</a></aside>
+  </div>
+  <script type="application/json" id="quiz-data">[
+    {"prompt":"Que vérifie l'authentification ?","answers":["L'identité présentée","Le droit sur chaque objet"],"correct":0,"explanation":"L'autorisation sur l'objet est un contrôle distinct."},
+    {"prompt":"Quel est le problème central d'un IDOR ?","answers":["L'identifiant est numérique","Le serveur ne vérifie pas le droit sur l'objet"],"correct":1,"explanation":"La faiblesse réside dans le contrôle d'accès manquant."},
+    {"prompt":"Où doit être déterminé le propriétaire ?","answers":["Depuis l'identité authentifiée côté serveur","Depuis un champ envoyé librement par le client"],"correct":0,"explanation":"Le client ne choisit pas l'identité qui autorise la requête."},
+    {"prompt":"Un UUID imprévisible corrige-t-il un IDOR ?","answers":["Oui","Non"],"correct":1,"explanation":"L'autorisation doit être vérifiée indépendamment de l'identifiant."},
+    {"prompt":"Que doit vérifier un test d'isolation ?","answers":["Le statut seulement","Le statut et les données renvoyées"],"correct":1,"explanation":"Une réponse peut divulguer des données même avec un code inattendu."}
+  ]</script>
+  <script src="./quiz.js"></script>
+</body>
+</html>

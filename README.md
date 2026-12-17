@@ -25,6 +25,16 @@ Commencez par [la page d'accueil](./accueil.html) pour découvrir les objectifs,
 | 13 | BOLA / IDOR dans une API | [Ouvrir la leçon](./jour-13-bola-api.html) |
 | 14 | SQL Injection avec Node.js | [Ouvrir la leçon](./jour-14-sqli-node.html) |
 | 15 | Stored XSS avec Node.js | [Ouvrir la leçon](./jour-15-stored-xss-node.html) |
+| 16 | CSRF et sécurité des sessions | [Ouvrir la leçon](./jour-16-csrf-sessions.html) |
+| 17 | IDOR et contrôle d'accès | [Ouvrir la leçon](./jour-17-idor-control-access.html) |
+| 18 | JWT et sécurité des API | [Ouvrir la leçon](./jour-18-jwt-api-security.html) |
+| 19 | SQL Injection avec PostgreSQL | [Ouvrir la leçon](./jour-19-sqli-postgresql.html) |
+| 20 | Cross-Site Scripting | [Ouvrir la leçon](./jour-20-xss.html) |
+| 21 | IDOR et isolation des données | [Ouvrir la leçon](./jour-21-idor-postgresql.html) |
+| 22 | JWT Security et permissions | [Ouvrir la leçon](./jour-22-jwt-security.html) |
+| 23 | SQL Injection aveugle | [Ouvrir la leçon](./jour-23-blind-sqli.html) |
+| 24 | SSRF et requêtes sortantes | [Ouvrir la leçon](./jour-24-ssrf.html) |
+| 25 | XSS avancée et défense du navigateur | [Ouvrir la leçon](./jour-25-xss-avancee.html) |
 
 Chaque leçon interactive possède une source Markdown correspondante. La leçon 1 se trouve dans `index.html`.
 

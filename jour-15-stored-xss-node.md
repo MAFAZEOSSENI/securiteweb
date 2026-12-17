@@ -194,4 +194,4 @@ Retestez le commentaire normal et la chaîne HTML. Elle doit apparaître comme t
 
 Arrêtez le serveur avec `Ctrl+C`.
 
-**Prochaine séance :** CSRF et sécurité des sessions.
+**Prochaine séance :** [CSRF et sécurité des sessions](./jour-16-csrf-sessions.html).

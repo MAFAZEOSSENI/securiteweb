@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <script src="./navigation.js" defer></script>
+  <meta name="theme-color" content="#11131a">
+  <meta name="description" content="Identifier les XSS réfléchies, persistantes et DOM-based dans des exemples locaux et les corriger.">
+  <title>Cross-Site Scripting — Web Pentest, Jour 20</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="reading-progress" aria-hidden="true"><span id="reading-progress-fill"></span></div>
+  <header class="topbar"><a class="brand" href="./jour-19-sqli-postgresql.html" aria-label="Retour à la leçon 19"><span class="brand-mark">WP</span><span>Web Pentest / Formation</span></a><span class="topbar-note">Parcours avancé · Jour 20</span></header>
+  <div class="layout" id="top">
+    <nav class="toc" aria-label="Sommaire de la leçon"><p class="toc-title">Sur cette page</p><ul><li><a href="#objectifs">Objectifs</a></li><li><a href="#concept">Les familles XSS</a></li><li><a href="#laboratoire">Suivre la donnée</a></li><li><a href="#correction">Corriger le rendu</a></li><li><a href="#quiz">Quiz · 5 questions</a></li><li><a href="#bilan">Bilan</a></li></ul></nav>
+    <main>
+      <div class="breadcrumbs">Formation <span>›</span> Navigateur <span>›</span> XSS</div>
+      <header><p class="eyebrow">Sécurité navigateur · Leçon 20</p><h1>Cross-Site Scripting (XSS)</h1><p class="intro">Suivez des données non fiables depuis leurs sources jusqu'aux sinks HTML et DOM, puis appliquez une correction adaptée au contexte.</p><div class="meta"><span>◷ &nbsp;<strong>90–120 min</strong></span><span>◎ &nbsp;Intermédiaire</span><span>▤ &nbsp;<strong>Quiz · 5 questions</strong></span></div></header>
+      <aside class="callout" role="note"><strong>Laboratoire local uniquement.</strong> Confirmez le comportement dans une application de démonstration sur votre machine. N'envoyez aucune donnée de test à un tiers.</aside>
+      <section class="learn-card" id="objectifs"><h2>Ce que vous allez apprendre</h2><ul><li>Distinguer Reflected, Stored et DOM-based XSS.</li><li>Identifier des sources et sinks.</li><li>Privilégier les API DOM sûres.</li><li>Vérifier l'encodage et les protections complémentaires.</li></ul></section>
+      <article>
+        <section id="concept"><h2>Trois chemins de données</h2><ul><li><strong>Reflected :</strong> une valeur de requête revient immédiatement dans la réponse.</li><li><strong>Stored :</strong> une valeur conservée est rendue ultérieurement.</li><li><strong>DOM-based :</strong> le JavaScript du navigateur relie une source non fiable à un sink DOM.</li></ul><p>Dans les trois cas, la question centrale est le contexte où la donnée est interprétée.</p></section>
+        <section id="laboratoire"><h2>Suivre source et sink</h2><ol><li>Ouvrez les fonctions de recherche et de commentaires de l'application locale.</li><li>Tracez les paramètres jusqu'à la réponse et au rendu DOM.</li><li>Repérez `innerHTML`, `outerHTML` et `document.write` lorsqu'ils reçoivent une valeur non fiable.</li><li>Comparez la réponse HTTP avec l'arbre DOM du navigateur.</li></ol><p>Utilisez des données inoffensives et synthétiques ; les étapes détaillées figurent dans la <a href="./jour-20-xss.md">source Markdown</a>.</p></section>
+        <section id="correction"><h2>Afficher du texte comme du texte</h2><p>Préférez créer des nœuds DOM et placer les entrées dans `textContent`. Pour du contenu HTML nécessaire, appliquez un assainisseur maintenu et adapté à la fonctionnalité.</p><p>Encodez selon le contexte de sortie. Une CSP est une défense en profondeur, pas un remplacement de l'encodage ou d'un sink sûr.</p></section>
+        <section class="quiz-section" id="quiz" aria-labelledby="quiz-title"><div class="quiz-card"><p class="quiz-kicker">Contrôle de connaissances</p><h2 id="quiz-title">Quiz — XSS</h2><p class="quiz-lead">Vérifiez les notions de cette séance.</p><div class="quiz-facts"><span>▤ &nbsp;<strong>5</strong> questions</span><span>◷ &nbsp;<strong>5 min</strong></span><span>◎ &nbsp;<strong>70 %</strong> requis</span></div><div class="quiz-info" id="quiz-intro"><h3>INFORMATIONS</h3><ul><li>Une seule réponse correcte par question.</li><li>Les explications apparaissent à la fin.</li></ul></div><button class="primary-button" id="start-quiz" type="button">▶ &nbsp;Démarrer le quiz</button><div class="quiz-play" id="quiz-play" hidden><div class="quiz-progress-label"><span id="question-count"></span><span id="quiz-score" aria-live="polite"></span></div><div class="quiz-progress" role="progressbar" aria-label="Progression du quiz" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0"><span id="quiz-progress-fill"></span></div><h3 class="question" id="question-text" tabindex="-1"></h3><div class="answer-list" id="answer-list"></div><p class="feedback" id="feedback" aria-live="polite"></p><button class="primary-button" id="next-question" type="button" disabled>Question suivante</button></div><div class="quiz-result" id="quiz-result" aria-live="polite" hidden></div></div></section>
+        <section id="bilan"><h2>Bilan</h2><ul class="checklist"><li>J'ai identifié la source, les transformations et le sink.</li><li>J'ai utilisé un rendu textuel sûr.</li><li>J'ai compris le rôle complémentaire de CSP.</li></ul><p><a class="source-link" href="./jour-20-xss.md">Source Markdown</a></p></section>
+      </article>
+      <footer>Documentation pédagogique · Web Pentest · Exercices sur des environnements autorisés uniquement.</footer>
+    </main>
+    <aside class="takeaway"><p class="side-label">À retenir</p><p>Une valeur non fiable doit être traitée selon le contexte dans lequel elle est rendue.</p><a href="#quiz">Aller au quiz ↓</a></aside>
+  </div>
+  <script type="application/json" id="quiz-data">[
+    {"prompt":"Où la donnée est-elle conservée dans une Stored XSS ?","answers":["Dans un stockage avant un affichage ultérieur","Uniquement dans une réponse immédiate"],"correct":0,"explanation":"La valeur persistée est ensuite rendue aux utilisateurs."},
+    {"prompt":"Quelle API affiche une chaîne comme texte ?","answers":["innerHTML","textContent"],"correct":1,"explanation":"textContent n'interprète pas la chaîne comme du HTML."},
+    {"prompt":"Que faut-il suivre pour analyser une XSS ?","answers":["Source, transformations et sink","Le nom de domaine uniquement"],"correct":0,"explanation":"Le chemin de la donnée révèle son contexte de sortie."},
+    {"prompt":"La CSP remplace-t-elle un rendu sûr ?","answers":["Oui","Non"],"correct":1,"explanation":"CSP est une couche supplémentaire."},
+    {"prompt":"L'encodage doit-il correspondre au contexte ?","answers":["Oui","Non, un seul encodage convient partout"],"correct":0,"explanation":"Le contexte HTML, attribut ou URL impose des règles différentes."}
+  ]</script>
+  <script src="./quiz.js"></script>
+</body>
+</html>
