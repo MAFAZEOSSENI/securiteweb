@@ -1,0 +1,194 @@
+.lesson-navigation {
+  position: sticky;
+  top: 64px;
+  z-index: 9;
+  border-bottom: 1px solid var(--border, #303544);
+  background: rgb(17 19 26 / 96%);
+  backdrop-filter: blur(12px);
+}
+
+.lesson-navigation-inner,
+.lesson-pagination .lesson-navigation-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(190px, 250px) minmax(0, 1fr);
+  align-items: stretch;
+  gap: 12px;
+  max-width: 1370px;
+  margin: 0 auto;
+  padding: 9px 30px;
+}
+
+.lesson-step,
+.lesson-picker summary,
+.lesson-pagination > .lesson-navigation-inner > a:not(.lesson-step) {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  justify-content: center;
+  padding: 7px 12px;
+  border: 1px solid var(--border, #303544);
+  border-radius: 8px;
+  color: var(--muted, #a4a9b8);
+  font-size: 11px;
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+.lesson-step strong,
+.lesson-picker summary strong {
+  overflow: hidden;
+  color: var(--text, #e7e9ef);
+  font-size: 12px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lesson-step-next,
+.lesson-step-next strong {
+  text-align: right;
+}
+
+.lesson-step:hover,
+.lesson-picker summary:hover,
+.lesson-pagination > .lesson-navigation-inner > a:not(.lesson-step):hover {
+  border-color: var(--accent, #ff5968);
+  color: var(--text, #e7e9ef);
+}
+
+.lesson-step.is-disabled {
+  justify-content: center;
+  color: var(--quiet, #737b8e);
+}
+
+.lesson-picker {
+  position: relative;
+  min-width: 0;
+}
+
+.lesson-picker summary {
+  height: 100%;
+  cursor: pointer;
+  list-style: none;
+}
+
+.lesson-picker summary::-webkit-details-marker {
+  display: none;
+}
+
+.lesson-picker summary::after {
+  position: absolute;
+  top: 50%;
+  right: 12px;
+  color: var(--quiet, #737b8e);
+  content: "⌄";
+  transform: translateY(-50%);
+}
+
+.lesson-picker summary strong {
+  padding-right: 17px;
+}
+
+.lesson-list {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  z-index: 11;
+  width: min(330px, calc(100vw - 32px));
+  max-height: min(70vh, 500px);
+  margin: 0;
+  padding: 7px;
+  overflow: auto;
+  border: 1px solid var(--border, #303544);
+  border-radius: 9px;
+  background: var(--surface, #191c26);
+  box-shadow: 0 14px 35px rgb(0 0 0 / 35%);
+  list-style: none;
+  transform: translateX(-50%);
+}
+
+.lesson-list a,
+.lesson-list [aria-current="page"] {
+  display: block;
+  padding: 7px 9px;
+  border-radius: 5px;
+  color: var(--muted, #a4a9b8);
+  font-size: 12px;
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+.lesson-list a:hover,
+.lesson-list [aria-current="page"] {
+  background: var(--surface-raised, #202431);
+  color: var(--text, #e7e9ef);
+}
+
+.lesson-list [aria-current="page"] {
+  box-shadow: inset 2px 0 var(--accent, #ff5968);
+}
+
+.lesson-pagination {
+  margin-top: 40px;
+}
+
+.lesson-pagination .lesson-navigation-inner {
+  padding: 0;
+}
+
+.lesson-pagination .lesson-step,
+.lesson-pagination > .lesson-navigation-inner > a:not(.lesson-step) {
+  min-height: 62px;
+  padding: 11px 14px;
+  border-radius: 9px;
+  background: var(--surface, #191c26);
+  font-size: 12px;
+}
+
+.lesson-pagination > .lesson-navigation-inner > a:not(.lesson-step) {
+  align-items: center;
+  color: var(--text, #e7e9ef);
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  .lesson-navigation {
+    top: 56px;
+  }
+
+  .lesson-navigation-inner,
+  .lesson-pagination .lesson-navigation-inner {
+    grid-template-columns: minmax(0, 1fr) minmax(110px, 0.85fr) minmax(0, 1fr);
+    gap: 6px;
+    padding: 7px 12px;
+  }
+
+  .lesson-step,
+  .lesson-picker summary {
+    padding: 6px 7px;
+    font-size: 10px;
+  }
+
+  .lesson-step strong,
+  .lesson-picker summary strong {
+    font-size: 10px;
+  }
+
+  .lesson-picker summary::after {
+    right: 7px;
+  }
+
+  .lesson-picker summary strong {
+    padding-right: 12px;
+  }
+
+  .lesson-pagination {
+    margin-top: 30px;
+  }
+
+  .lesson-pagination .lesson-step,
+  .lesson-pagination > .lesson-navigation-inner > a:not(.lesson-step) {
+    min-height: 56px;
+    padding: 9px;
+  }
+}

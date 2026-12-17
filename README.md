@@ -26,7 +26,7 @@ Chaque leçon interactive possède une source Markdown correspondante. Le parcou
 
 ## Utilisation
 
-Ouvrez `index.html` dans un navigateur. Les pages utilisent les ressources statiques `styles.css` et `quiz.js`. Pour les laboratoires qui communiquent avec `localhost`, suivez les commandes indiquées dans la leçon correspondante.
+Ouvrez `index.html` dans un navigateur. Les pages utilisent les ressources statiques `navigation.js` et `navigation.css` pour passer d'une leçon à l'autre, ainsi que `styles.css` et `quiz.js` pour les leçons interactives. Pour les laboratoires qui communiquent avec `localhost`, suivez les commandes indiquées dans la leçon correspondante.
 
 ## Cadre de sécurité
 
