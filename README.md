@@ -2,6 +2,10 @@
 
 Documentation pédagogique en français pour apprendre les bases du pentest d'applications Web. Le parcours alterne notions, laboratoires locaux, défis, corrections et quiz interactifs.
 
+## Introduction
+
+Commencez par [la page d'accueil](./accueil.html) pour découvrir les objectifs, la méthode de travail et le cadre de sécurité. Le bouton « Commencer par la leçon 1 » ouvre ensuite la première leçon.
+
 ## Parcours
 
 | Jour | Sujet | Leçon |
@@ -22,11 +26,11 @@ Documentation pédagogique en français pour apprendre les bases du pentest d'ap
 | 14 | SQL Injection avec Node.js | [Ouvrir la leçon](./jour-14-sqli-node.html) |
 | 15 | Stored XSS avec Node.js | [Ouvrir la leçon](./jour-15-stored-xss-node.html) |
 
-Chaque leçon interactive possède une source Markdown correspondante. Le parcours commence dans `index.html`.
+Chaque leçon interactive possède une source Markdown correspondante. La leçon 1 se trouve dans `index.html`.
 
 ## Utilisation
 
-Ouvrez `index.html` dans un navigateur. Les pages utilisent les ressources statiques `navigation.js` et `navigation.css` pour passer d'une leçon à l'autre, ainsi que `styles.css` et `quiz.js` pour les leçons interactives. Pour les laboratoires qui communiquent avec `localhost`, suivez les commandes indiquées dans la leçon correspondante.
+Ouvrez `accueil.html` dans un navigateur pour commencer. Les pages utilisent les ressources statiques `navigation.js` et `navigation.css` pour passer d'une leçon à l'autre, ainsi que `styles.css` et `quiz.js` pour les leçons interactives. Pour les laboratoires qui communiquent avec `localhost`, suivez les commandes indiquées dans la leçon correspondante.
 
 ## Cadre de sécurité
 

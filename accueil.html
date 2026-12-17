@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#11131a">
+  <meta name="description" content="Introduction au parcours pédagogique de pentest Web : objectifs, progression et cadre de sécurité.">
+  <title>Bienvenue — Formation Web Pentest</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="./accueil.html" aria-label="Accueil de la formation Web Pentest">
+      <span class="brand-mark" aria-hidden="true">WP</span>
+      <span>Web Pentest <span style="color:var(--quiet);font-weight:500">/ Formation</span></span>
+    </a>
+    <span class="topbar-note">Introduction · 15 leçons</span>
+  </header>
+
+  <main class="welcome-main">
+    <header class="welcome-hero">
+      <p class="eyebrow">Bienvenue dans la formation</p>
+      <h1>Apprendre le pentest Web, pas à pas</h1>
+      <p class="intro">Ce parcours vous accompagne des bases HTTP jusqu'à l'analyse de vulnérabilités Web courantes. Chaque leçon associe des explications, un exercice local, une correction et un quiz pour consolider vos acquis.</p>
+      <div class="welcome-actions">
+        <a class="primary-button" href="./index.html">Commencer par la leçon 1 →</a>
+        <a class="welcome-secondary" href="#parcours">Découvrir les 15 leçons</a>
+      </div>
+      <p class="welcome-note">Avancez à votre rythme : vous pouvez reprendre une leçon ou passer directement à un sujet depuis la navigation du parcours.</p>
+    </header>
+
+    <aside class="callout" role="note">
+      <strong>Un cadre essentiel :</strong> les exercices sont prévus pour des laboratoires locaux. Ne testez que des systèmes qui vous appartiennent ou pour lesquels vous avez une autorisation explicite.
+    </aside>
+
+    <section class="welcome-section" aria-labelledby="approach-title">
+      <p class="eyebrow">Comment apprendre</p>
+      <h2 id="approach-title">Observer, comprendre, corriger</h2>
+      <div class="welcome-grid welcome-steps">
+        <article class="welcome-card">
+          <span class="welcome-number">01</span>
+          <h3>Comprendre</h3>
+          <p>Commencez par les notions et les échanges HTTP avant d'aborder les vulnérabilités.</p>
+        </article>
+        <article class="welcome-card">
+          <span class="welcome-number">02</span>
+          <h3>Pratiquer en local</h3>
+          <p>Suivez les consignes pour reproduire les exemples dans un environnement de laboratoire isolé.</p>
+        </article>
+        <article class="welcome-card">
+          <span class="welcome-number">03</span>
+          <h3>Vérifier la correction</h3>
+          <p>Comparez les résultats avant et après correction, puis validez votre compréhension avec le quiz.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="welcome-section" id="parcours" aria-labelledby="lessons-title">
+      <p class="eyebrow">Le programme</p>
+      <h2 id="lessons-title">Les 15 leçons du parcours</h2>
+      <p class="welcome-section-intro">Suivez l'ordre proposé pour progresser étape par étape, ou choisissez une leçon selon le sujet que vous souhaitez réviser.</p>
+      <div class="welcome-grid welcome-lessons">
+        <a class="welcome-card welcome-lesson" href="./index.html"><span>Jour 1</span><strong>Comprendre HTTP</strong></a>
+        <a class="welcome-card welcome-lesson" href="./jour-02-reseau-tls.html"><span>Jour 2</span><strong>DNS, TCP, ports et TLS</strong></a>
+        <a class="welcome-card welcome-lesson" href="./jour-03-node-sqli.html"><span>Jour 3</span><strong>Node.js et SQL</strong></a>
+        <a class="welcome-card welcome-lesson" href="./jour-04-linux-permissions.html"><span>Jour 4</span><strong>Linux et permissions</strong></a>
+        <a class="welcome-card welcome-lesson" href="./jour-05-reconnaissance.html"><span>Jour 5</span><strong>Reconnaissance Web locale</strong></a>
+        <a class="welcome-card welcome-lesson" href="./jour-06-burp-suite.html"><span>Jour 6</span><strong>Burp Suite et HTTP</strong></a>
+        <a class="welcome-card welcome-lesson" href="./jour-07-idor-bola.html"><span>Jour 7</span><strong>IDOR / BOLA</strong></a>
+        <a class="welcome-card welcome-lesson" href="./jour-08-sqli.html"><span>Jour 8</span><strong>SQL Injection</strong></a>
+        <a class="welcome-card welcome-lesson" href="./jour-09-reflected-xss.html"><span>Jour 9</span><strong>Reflected XSS</strong></a>
+        <a class="welcome-card welcome-lesson" href="./jour-10-stored-dom-xss.html"><span>Jour 10</span><strong>Stored et DOM-based XSS</strong></a>
+        <a class="welcome-card welcome-lesson" href="./jour-11-csrf-sessions.html"><span>Jour 11</span><strong>CSRF et sessions</strong></a>
+        <a class="welcome-card welcome-lesson" href="./jour-12-jwt-api.html"><span>Jour 12</span><strong>JWT et API REST</strong></a>
+        <a class="welcome-card welcome-lesson" href="./jour-13-bola-api.html"><span>Jour 13</span><strong>BOLA / IDOR dans une API</strong></a>
+        <a class="welcome-card welcome-lesson" href="./jour-14-sqli-node.html"><span>Jour 14</span><strong>SQL Injection avec Node.js</strong></a>
+        <a class="welcome-card welcome-lesson" href="./jour-15-stored-xss-node.html"><span>Jour 15</span><strong>Stored XSS avec Node.js</strong></a>
+      </div>
+    </section>
+
+    <footer>Formation pédagogique · Web Pentest · Exercices sur des environnements autorisés uniquement.</footer>
+  </main>
+</body>
+</html>

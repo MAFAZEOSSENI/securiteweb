@@ -95,7 +95,7 @@ function createNavigation(className, includePicker) {
   const next = lessons[currentIndex + 1];
   content.append(previous ? createStepLink(previous, "previous") : createBoundary("previous"));
   if (includePicker) content.append(createPicker());
-  else content.append(createLink(lessons[0], "Sommaire du parcours"));
+  else content.append(createLink({ href: "./accueil.html" }, "Accueil du parcours"));
   content.append(next ? createStepLink(next, "next") : createBoundary("next"));
   navigation.append(content);
   return navigation;
